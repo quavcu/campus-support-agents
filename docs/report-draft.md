@@ -113,7 +113,7 @@ switches" every service has: a 60 s delay, or "answer everything with 503". **Al
 Before our fix, the dead-tool test showed a quiet failure: the IT agent said no ticket was needed
 instead of saying the system was down. That's why the fix matters.
 
-## 7. Why this architecture (writer: Quang)
+## 7. Why this architecture (writer: Raj)
 
 - **Cloud Run**: runs any container, gives HTTPS automatically, scales to zero (cheap), and its
   built-in identity check (ID token + Invoker role) gives us access control with no extra code.
