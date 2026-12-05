@@ -3,7 +3,7 @@
 INFO 520 Data Communication, Fall 2026 · Team: Quang [[TBD: partner name]]
 Repo: github.com/quavcu/campus-support-agents · Target length: 2 to 3 pages.
 
-> Remaining `[[TBD]]` spots are team choices (names, who writes what, reflections).
+> Remaining `[[TBD]]` spots are team choices (partner name, reflections, extra sources).
 > Numbers come from `docs/measurements.md`, `docs/failure-tests.md`, `docs/message-log.md`.
 > Each section says who writes it.
 
