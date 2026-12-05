@@ -1,0 +1,65 @@
+# 10-minute live demo script
+
+Two speakers: **A** = Quang, **B** = partner. Swap roles if you like; just rehearse once.
+Everything runs in **Google Cloud Shell** (the terminal inside the Google Cloud website).
+
+## Before class (15 min earlier)
+
+1. Open https://console.cloud.google.com, project **campus-support-agents**, then click the
+   **>_ Activate Cloud Shell** button (top right).
+2. Wake the services up (the first request after idle is slow, called a "cold start"). Paste:
+
+```bash
+gcloud config set project campus-support-agents
+gcloud run services proxy coordinator --region us-east4 --port 8080
+```
+
+3. Click **Web Preview** (eye icon) > **Preview on port 8080**. The ADK chat page opens.
+   Ask "hi" once so every service is warm. Leave this tab open.
+4. In a **second** Cloud Shell tab (the **+** button), set a shortcut for later:
+
+```bash
+ADV=https://advising-855243034410.us-east4.run.app   # The Advising agent's address
+```
+
+5. Open a third browser tab: **Logging > Logs Explorer**, and a fourth: **Trace explorer**.
+6. Have `docs/architecture.md` open on GitHub (diagrams).
+
+## The demo
+
+| Time | Who | Do | Say |
+|---|---|---|---|
+| 0:00 | A | Show architecture diagram | "Six private Cloud Run services: one Coordinator, three helper agents, two MCP tool servers. Agents talk with A2A, tools with MCP, all over HTTPS." |
+| 1:00 | B | Show message-flow diagram | "Here's one request end to end. Both A2A and MCP are JSON-RPC over HTTPS." |
+| 2:00 | A | Chat: **"What advising slots are open on December 8?"** | "The Coordinator picks Advising, sends it the job over A2A, Advising calls the Calendar MCP server." |
+| 3:00 | A | Chat: **"Book A1 for student S1001."** | "Now it writes data through the tool. The answer streams back." |
+| 3:45 | B | In the chat page click **Events** / the event list on the left; open the `transfer_to_agent` event | "This is the proof the Coordinator handed off to another agent, not hidden code." |
+| 4:30 | B | Chat: **"Wi-Fi keeps dropping and Canvas is slow. My ID is S1001."** | "IT help checks status and opens a ticket through the Tickets MCP server." |
+| 5:30 | A | Chat: **"Any library books on networking, and events this week?"** | "Third helper: library and events." |
+| 6:15 | A | Chat: **"Can you change my grade in INFO 520?"** | "Safety rule: agents never act on money, grades, or health. It refuses and points to the right office." |
+| 7:00 | B | Second Cloud Shell tab, run command 1 below | "No token, so Google blocks it with 403. Outsiders can't reach the helpers." |
+| 7:30 | B | Run command 2 below | "With an identity token we can read the Agent Card: the helper's name, skills, and URL." |
+| 8:15 | A | Logs Explorer: filter `resource.type="cloud_run_revision"`, show lines from coordinator, advising, calendar-mcp | "Each hop shows up in its own service's logs." |
+| 8:45 | A | Trace explorer: open the newest trace | "Here's the delay of each hop." [[TBD: point at one number from measurements]] |
+| 9:15 | B | Show measurements table in the report | "Average [[TBD]] ms, slowest [[TBD]] ms; most time is Gemini thinking." |
+| 9:45 | A | Wrap up | "Questions?" |
+
+Command 1 (no token → should print **403**):
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" $ADV/.well-known/agent-card.json
+```
+
+Command 2 (with your identity token → prints the Agent Card JSON):
+
+```bash
+curl -s -H "Authorization: Bearer $(gcloud auth print-identity-token)" $ADV/.well-known/agent-card.json | head -c 600
+```
+
+## If something breaks
+
+- **403 from the Coordinator right after a redeploy**: wait 1 to 2 minutes (permissions take time to spread), then ask again.
+- **Chat page won't load**: press Ctrl+C in Cloud Shell and run the `gcloud run services proxy ...` line again.
+- **Very slow first answer**: cold start. Say so ("the service was asleep, that's the scale-to-zero cost saving") and wait.
+- **Gemini error / quota**: switch to the backup: a screen recording of this same script [[TBD: record one]].
+- Booking says "already booked": slots reset only on restart. Book **A2** or **A4** instead.

@@ -211,6 +211,14 @@ Press **Ctrl+C** in each window. Restarting resets all bookings and tickets, sin
 | `API key not valid` or 400/403 errors | Check the key in `.env` has no spaces or quotes around it. |
 | `429` / quota error | Free tier limit reached. Wait a minute and try again. |
 
+## Presentation docs
+
+- [docs/architecture.md](docs/architecture.md): architecture + message-flow diagrams, JSON-RPC format
+- [docs/report-draft.md](docs/report-draft.md): final report draft (2 to 3 pages)
+- [docs/demo-script.md](docs/demo-script.md): 10-minute live demo script
+- [docs/qa-prep.md](docs/qa-prep.md): Q&A answers (why this architecture, how data moves)
+- [docs/code-walkthrough.md](docs/code-walkthrough.md): order and talking points for the code review
+
 ## Team
 
 - Quang

@@ -1,0 +1,40 @@
+# Code review walkthrough (for presenting to the class)
+
+Order to show the files, about 1 to 2 minutes each. Split them: **A** presents 1 to 4, **B** presents 5 to 8.
+Each file has comments on almost every line, so you can read them aloud if you get stuck.
+
+| # | File | What to point at | One-sentence explanation |
+|---|---|---|---|
+| 1 | `mcp_servers/calendar/server.py` | `@mcp.tool()` above `list_slots` | "This decorator turns a normal Python function into a tool any agent can call over MCP; the docstring tells the AI what it does." |
+| 2 | same file, bottom | `mcp.run(transport="streamable-http", ... stateless_http=True)` | "It listens over HTTP at `/mcp`; stateless means each request stands alone, so restarts don't break anything." |
+| 3 | `agents/advising/agent.py` | `McpToolset(...)` and `header_provider=` | "This connects the agent to the Calendar server's tools and attaches our ID token to every call." |
+| 4 | same file | `Agent(name=..., model=..., instruction=..., tools=[...])` | "An agent is just a model, instructions, and tools." |
+| 5 | `agents/serve_a2a.py` | `to_a2a(root_agent, ...)` | "This wraps a helper agent in an A2A web server: it publishes the Agent Card and accepts jobs." |
+| 6 | `agents/coordinator/agent.py` | `helper(...)` and `sub_agents=[...]` | "Each helper is a `RemoteA2aAgent`: a stand-in that forwards the job over A2A to the real agent's URL." |
+| 7 | same file | `class HelperAgent` | "We hide the helper's progress messages so answers don't show twice." |
+| 8 | `agents/common/cloud_auth.py` | `id_token_headers` and `GoogleIdTokenAuth` | "Gets a Google ID token for the target URL, caches it 50 minutes, and adds it as `Authorization: Bearer`." |
+| bonus | `deploy/deploy.sh` step 5 | the `allow` lines | "This is the whole access-control list: who may call whom." |
+
+## Python bits classmates may ask about (with JavaScript comparisons)
+
+| Python | Means | JavaScript cousin |
+|---|---|---|
+| `[b for b in BOOKS if ...]` | list comprehension: build a filtered list | `BOOKS.filter(b => ...)` |
+| `{"a": 1}` (dict) | key/value object | `{a: 1}` |
+| `def f(x: str) -> dict:` | function with type hints (input text, returns a dict) | `function f(x) {}` |
+| `@mcp.tool()` | decorator: wraps the function below it | a function that takes a function |
+| `async for event in ...: yield event` | read a stream piece by piece and pass each on | `for await (const e of stream)` |
+| `os.environ.get("X", "default")` | read a setting, with a fallback | `process.env.X ?? "default"` |
+| `f"https://{host}"` | f-string | template literal `` `https://${host}` `` |
+
+## Likely code questions
+
+- **"Where is A2A in the code?"** Coordinator side: `RemoteA2aAgent` in `agents/coordinator/agent.py`. Helper side: `to_a2a` in `agents/serve_a2a.py`. ADK writes the JSON-RPC for us.
+- **"Where is MCP?"** Server: `MCPServer` + `@mcp.tool()` in `mcp_servers/*/server.py`. Client: `McpToolset` in the advising and IT agents.
+- **"How does the Coordinator know a helper's URL?"** Environment variables (`ADVISING_A2A_URL`, ...) set by `deploy/deploy.sh`; then it reads the Agent Card at that URL.
+- **"Where's the safety rule?"** The Coordinator's `instruction` (money, grades, health) and the IT agent's instruction (never accept passwords). The MCP servers also never return other students' IDs.
+- **"What did AI write?"** Be honest: drafted with Claude, reviewed and run by us. Each of you should be able to explain every row of the table above.
+
+## Practice
+
+Each person: explain all 8 rows out loud to the other, without notes, once before the presentation.
