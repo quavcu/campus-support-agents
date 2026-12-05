@@ -45,7 +45,7 @@ All agents are written in Python with **Google ADK** and use **Gemini** on **Ver
 
 Real captured messages (fake student data) are in `docs/message-log.md`: an A2A `SendStreamingMessage` is about 1.6 KB, an MCP `tools/call` about 250 bytes.
 
-## 4. Security and safety (writer: Raj)
+## 4. Security and safety (writer: Quang)
 
 - **TLS everywhere**: every service has an `https://...run.app` address; Cloud Run handles certificates.
 - **Private services**: all 6 services reject callers without a Google **ID token**. Outsiders
