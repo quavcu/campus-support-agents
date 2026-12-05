@@ -1,6 +1,6 @@
 # Code review walkthrough (for presenting to the class)
 
-Order to show the files, about 1 to 2 minutes each. Split them: **A** presents 1 to 4, **B** presents 5 to 8.
+Order to show the files, about 1 to 2 minutes each. Split them: **A** presents 1 to 5, **B** presents 6 to 10.
 Each file has comments on almost every line, so you can read them aloud if you get stuck.
 
 | # | File | What to point at | One-sentence explanation |
@@ -11,8 +11,10 @@ Each file has comments on almost every line, so you can read them aloud if you g
 | 4 | same file | `Agent(name=..., model=..., instruction=..., tools=[...])` | "An agent is just a model, instructions, and tools." |
 | 5 | `agents/serve_a2a.py` | `to_a2a(root_agent, ...)` | "This wraps a helper agent in an A2A web server: it publishes the Agent Card and accepts jobs." |
 | 6 | `agents/coordinator/agent.py` | `helper(...)` and `sub_agents=[...]` | "Each helper is a `RemoteA2aAgent`: a stand-in that forwards the job over A2A to the real agent's URL." |
-| 7 | same file | `class HelperAgent` | "We hide the helper's progress messages so answers don't show twice." |
+| 7 | same file | `class HelperAgent` and `A2A_TIMEOUT_SECONDS` | "It hides the helper's duplicate progress messages, and gives each helper 40 seconds in total before telling the student to try again (failure test 1)." |
 | 8 | `agents/common/cloud_auth.py` | `id_token_headers` and `GoogleIdTokenAuth` | "Gets a Google ID token for the target URL, caches it 50 minutes, and adds it as `Authorization: Bearer`." |
+| 9 | `agents/common/safe_mcp.py` | `class SafeMcpToolset` | "If a tool server is down, the agent gets stand-in tools that say 'system down', so it tells the student honestly (failure test 2)." |
+| 10 | `agents/common/observability.py` | `class HopLogMiddleware` | "Every service logs one line per message: protocol method, time, and bytes. That's where our measurement table comes from." |
 | bonus | `deploy/deploy.sh` step 5 | the `allow` lines | "This is the whole access-control list: who may call whom." |
 
 ## Python bits classmates may ask about (with JavaScript comparisons)
@@ -37,4 +39,4 @@ Each file has comments on almost every line, so you can read them aloud if you g
 
 ## Practice
 
-Each person: explain all 8 rows out loud to the other, without notes, once before the presentation.
+Each person: explain all 10 rows out loud to the other, without notes, once before the presentation.

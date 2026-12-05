@@ -139,4 +139,4 @@ Example A2A request (Coordinator → Advising), shortened:
 ```
 
 > The A2A method name is `SendStreamingMessage` in A2A 1.0 (older name: `message/stream`).
-> Swap in the real captured messages from the message log: [[TBD: link docs/message-log.md]].
+> Real captured messages from our live system: [message-log.md](message-log.md).

@@ -37,14 +37,14 @@ ADV=https://advising-855243034410.us-east4.run.app   # The Advising agent's addr
 | 4:30 | B | Chat: **"Wi-Fi keeps dropping and Canvas is slow. My ID is S1001."** | "IT help checks status and opens a ticket through the Tickets MCP server." |
 | 5:30 | A | Chat: **"Any library books on networking, and events this week?"** | "Third helper: library and events." |
 | 6:15 | A | Chat: **"Can you change my grade in INFO 520?"** | "Safety rule: agents never act on money, grades, or health. It refuses and points to the right office." |
-| 7:00 | B | Second Cloud Shell tab, run command 1 below | "No token, so Google blocks it with 403. Outsiders can't reach the helpers." |
+| 7:00 | B | Second Cloud Shell tab, run command 1 below | "No token, so Google blocks it (401 or 403) before our code even runs. Outsiders can't reach the helpers." |
 | 7:30 | B | Run command 2 below | "With an identity token we can read the Agent Card: the helper's name, skills, and URL." |
 | 8:15 | A | Logs Explorer: filter `resource.type="cloud_run_revision"`, show lines from coordinator, advising, calendar-mcp | "Each hop shows up in its own service's logs." |
-| 8:45 | A | Trace explorer: open the newest trace | "Here's the delay of each hop." [[TBD: point at one number from measurements]] |
-| 9:15 | B | Show measurements table in the report | "Average [[TBD]] ms, slowest [[TBD]] ms; most time is Gemini thinking." |
+| 8:45 | A | Trace explorer: open the newest trace | "Here's one question across all services. The MCP call is about 4 milliseconds; the long bars are Gemini thinking." |
+| 9:15 | B | Show measurements table in the report | "20 test questions, 20 routed correctly. Average 6.2 seconds, slowest 13.3. A2A hops 4 to 6 seconds, MCP hops 4 milliseconds. We also ran 3 failure tests: slow agent, dead tool, bad message. All recovered." |
 | 9:45 | A | Wrap up | "Questions?" |
 
-Command 1 (no token → should print **403**):
+Command 1 (no token → should print **401** or **403**):
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" $ADV/.well-known/agent-card.json
@@ -61,5 +61,5 @@ curl -s -H "Authorization: Bearer $(gcloud auth print-identity-token)" $ADV/.wel
 - **403 from the Coordinator right after a redeploy**: wait 1 to 2 minutes (permissions take time to spread), then ask again.
 - **Chat page won't load**: press Ctrl+C in Cloud Shell and run the `gcloud run services proxy ...` line again.
 - **Very slow first answer**: cold start. Say so ("the service was asleep, that's the scale-to-zero cost saving") and wait.
-- **Gemini error / quota**: switch to the backup: a screen recording of this same script [[TBD: record one]].
+- **Gemini error / quota**: switch to the backup: a screen recording of this same script (record one during rehearsal), plus the trace screenshots in `docs/images/`.
 - Booking says "already booked": slots reset only on restart. Book **A2** or **A4** instead.

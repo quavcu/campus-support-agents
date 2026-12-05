@@ -13,7 +13,7 @@ zero when idle, so it costs almost nothing for a class project.
 **Yes, one program is faster, but then there is no network traffic to study or secure.**
 Separate services give each part its own address, identity, permissions, and logs. That's the point
 of a Data Communication project: real A2A and MCP messages crossing a real network. Cost: extra hops
-and cold starts ([[TBD: ms]] per hop from our measurements).
+and cold starts. But we measured it: an MCP hop takes about 4 ms, while Gemini takes seconds, so the extra hops barely matter.
 
 **Q: Why Google ADK and Vertex AI?**
 **ADK supports A2A and MCP out of the box, and Vertex AI runs Gemini inside our own project.**
@@ -61,7 +61,7 @@ A helper sends "working" status updates, then the final answer. We hide the dupl
 **Three layers: HTTPS on every link, every service private, and one robot identity per service with least access.**
 
 **Q: What stops someone on the internet from calling the IT agent directly?**
-**Cloud Run rejects any request without a valid Google ID token, and only sa-coordinator has the Invoker role on it.** Demo: `curl` without a token returns 403.
+**Cloud Run rejects any request without a valid Google ID token, and only sa-coordinator has the Invoker role on it.** Demo: `curl` without a token returns 401/403, and our code never even sees it.
 
 **Q: What is an ID token?**
 **A short-lived (1 hour) signed note from Google: "this request is from service account X, for URL Y."**
@@ -69,17 +69,17 @@ Our code gets it in `agents/common/cloud_auth.py` and puts it in the `Authorizat
 
 **Q: How do you stop private data leaving the system?**
 **Agents refuse money, grades, and health; IT never accepts passwords; MCP tools never return other students' IDs.**
-[[TBD: update if a separate safety checker is added.]]
+In our 20-question test the grade request was refused 4 of 4 times, without reaching any helper.
 
 ## Measurements and failures
 
-**Q: Where does most of the delay come from?** [[TBD: from measurements, likely Gemini calls.]]
-**Q: What happens if a tool server is down?** [[TBD: from failure tests.]]
-**Q: What happens if a helper is slow?** The Coordinator waits up to 120 seconds (`timeout=120` in `agents/coordinator/agent.py`). [[TBD: test result]]
-**Q: Bad message?** [[TBD]]
+**Q: Where does most of the delay come from?** **Gemini thinking.** Average question 6.2 s (slowest 13.3 s); an A2A hop 4 to 6 s; an MCP tool call about 4 ms. See `docs/measurements.md`.
+**Q: What happens if a tool server is down?** **The agent tells the student plainly that the ticket system is down.** `SafeMcpToolset` (`agents/common/safe_mcp.py`) swaps in stand-in tools that return "system down". Without it, ADK silently dropped the tools and the agent said no ticket was needed.
+**Q: What happens if a helper is slow?** **The Coordinator gives each helper 40 seconds in total, then tells the student to try again.** A normal timeout didn't work because a streaming helper keeps sending small updates, so it never goes silent (we saw one 84 s answer before the fix).
+**Q: Bad message?** **Both protocols check messages first and answer with a standard JSON-RPC error** (`-32700` parse error, `-32601` method not found; an unknown MCP tool returns "Unknown tool"). Nothing crashes.
 
 ## Honest limits (good to admit if asked)
 
 - Fake in-memory data, reset on restart.
 - Library agent uses Python functions, not an MCP server (we have the required 2 MCP servers).
-- The Coordinator hands off to one helper per turn; a two-part question is answered one part at a time. [[TBD: confirm in demo]]
+- The Coordinator hands off to one helper per turn; a two-part question may be answered one part at a time (check this in rehearsal).
