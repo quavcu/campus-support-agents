@@ -1,6 +1,6 @@
 # Code review walkthrough (for presenting to the class)
 
-Order to show the files, about 1 to 2 minutes each. Split them: **A** presents 1 to 6, **B** presents 7 to 12.
+Order to show the files, about 1 to 2 minutes each. Split them: **Quang** presents 1 to 6, **Raj** presents 7 to 12.
 Each file has comments on almost every line, so you can read them aloud if you get stuck.
 
 | # | File | What to point at | One-sentence explanation |

@@ -1,6 +1,6 @@
 # 10-minute live demo script
 
-Two speakers: **A** = Quang, **B** = partner. Swap roles if you like; just rehearse once.
+Two speakers: **A** = Quang, **B** = Raj. Swap roles if you like; just rehearse once.
 Everything runs in **Google Cloud Shell** (the terminal inside the Google Cloud website).
 
 ## Before class (15 min earlier)

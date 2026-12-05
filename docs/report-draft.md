@@ -1,9 +1,9 @@
 # Final report (draft): Multi-Agent Campus Support System on GCP
 
-INFO 520 Data Communication, Fall 2026 · Team: Quang [[TBD: partner name]]
+INFO 520 Data Communication, Fall 2026 · Team: Quang, Raj
 Repo: github.com/quavcu/campus-support-agents · Target length: 2 to 3 pages.
 
-> Remaining `[[TBD]]` spots are team choices (partner name, reflections, extra sources).
+> Remaining `[[TBD]]` spots are team choices (reflections, extra sources).
 > Numbers come from `docs/measurements.md`, `docs/failure-tests.md`, `docs/message-log.md`.
 > Each section says who writes it.
 
@@ -45,7 +45,7 @@ All agents are written in Python with **Google ADK** and use **Gemini** on **Ver
 
 Real captured messages (fake student data) are in `docs/message-log.md`: an A2A `SendStreamingMessage` is about 1.6 KB, an MCP `tools/call` about 250 bytes.
 
-## 4. Security and safety (writer: Quang)
+## 4. Security and safety (writer: Raj)
 
 - **TLS everywhere**: every service has an `https://...run.app` address; Cloud Run handles certificates.
 - **Private services**: all 6 services reject callers without a Google **ID token**. Outsiders
@@ -69,7 +69,7 @@ Real captured messages (fake student data) are in `docs/message-log.md`: an A2A 
   it then). Inside the system the student ID still reaches Advising and IT help, because they
   need it to book or open a ticket; it stays inside our private services.
 
-## 5. Measurements (writer: Quang)
+## 5. Measurements (writer: Raj)
 
 We sent 20 test questions to the live system (`scripts/measure.py`): 4 each of advising times,
 Canvas status, printer ticket, library events, and a grade change (must be refused). Every service
@@ -99,7 +99,7 @@ What it means:
 - The test found a bug: one slow Library answer took 84 s because the timeout only fired on
   silence, and a streaming helper is never silent. We added a 40 s total limit per helper.
 
-## 6. Failure tests (writer: Quang)
+## 6. Failure tests (writer: Raj)
 
 We broke one part at a time on the live system (`scripts/failure_tests.py`), using two "fault
 switches" every service has: a 60 s delay, or "answer everything with 503". **All 3 recovered.**
@@ -125,7 +125,7 @@ instead of saying the system was down. That's why the fix matters.
   though our measurements show the hops cost milliseconds next to seconds of Gemini time;
   in-memory fake data resets on restart, so we keep `max-instances 1`.
 
-## 8. What we learned and next steps (writer: Quang)
+## 8. What we learned and next steps (writer: Raj)
 
 [[TBD: 3 to 5 sentences.]] Possible next steps: a Knowledge Base MCP server for the library,
 Pub/Sub for background jobs, a real database instead of in-memory data.
