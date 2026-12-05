@@ -5,7 +5,7 @@ Repo: github.com/quavcu/campus-support-agents · Target length: 2 to 3 pages.
 
 > Remaining `[[TBD]]` spots are team choices (names, who writes what, reflections).
 > Numbers come from `docs/measurements.md`, `docs/failure-tests.md`, `docs/message-log.md`.
-> Each section says who writes it, so both members write part of the report (a course rule).
+> Each section says who writes it.
 
 ---
 
@@ -125,9 +125,9 @@ instead of saying the system was down. That's why the fix matters.
   though our measurements show the hops cost milliseconds next to seconds of Gemini time;
   in-memory fake data resets on restart, so we keep `max-instances 1`.
 
-## 8. What we learned and next steps (writers: both)
+## 8. What we learned and next steps (writer: Quang)
 
-[[TBD: 3 to 5 sentences each.]] Possible next steps: a Knowledge Base MCP server for the library,
+[[TBD: 3 to 5 sentences.]] Possible next steps: a Knowledge Base MCP server for the library,
 Pub/Sub for background jobs, a real database instead of in-memory data.
 
 ## 9. Use of AI and sources
