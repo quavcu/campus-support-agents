@@ -12,7 +12,15 @@ Run it with:  python mcp_servers/tickets/server.py
 
 import os  # Read settings (port, host) from environment variables.
 
+import sys  # sys.path = the folders Python searches when we "import" something.
+from pathlib import Path  # Build file paths that work on Windows, Mac, and Linux.
+
+import uvicorn  # The small web server program that runs our app.
 from mcp.server.mcpserver import MCPServer  # The official MCP library's server class.
+
+# Let this file import our shared helpers in agents/common (two folders up, then "agents").
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "agents"))
+from common.observability import instrument_app, setup_tracing  # noqa: E402  Traces, hop logs, fault switches.
 
 mcp = MCPServer(name="tickets")  # Agents see this name when they connect.
 
@@ -66,5 +74,9 @@ if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8002"))  # Cloud Run sets PORT; locally we default to 8002.
     host = os.environ.get("HOST", "127.0.0.1")  # Cloud Run sets HOST=0.0.0.0 (see deploy script).
     print(f"Tickets MCP server running at http://{host}:{port}/mcp  (Ctrl+C to stop)")
-    # stateless_http=True: every request stands alone, so a server restart never breaks a client.
-    mcp.run(transport="streamable-http", host=host, port=port, stateless_http=True)
+    setup_tracing("tickets-mcp")  # Turn on Cloud Trace (only when TRACE_TO_CLOUD=1).
+    # Build the MCP web app. stateless_http=True: every request stands alone,
+    # so a server restart (common on Cloud Run) never breaks a connected agent.
+    app = mcp.streamable_http_app(stateless_http=True, host=host)
+    app = instrument_app(app, "tickets-mcp")  # Add the hop log (time + size of every message) and tracing.
+    uvicorn.run(app, host=host, port=port)  # Start listening for agents.

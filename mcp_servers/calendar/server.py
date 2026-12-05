@@ -14,7 +14,15 @@ Run it with:  python mcp_servers/calendar/server.py
 
 import os  # Read settings (like the port number) from environment variables.
 
+import sys  # sys.path = the folders Python searches when we "import" something.
+from pathlib import Path  # Build file paths that work on Windows, Mac, and Linux.
+
+import uvicorn  # The small web server program that runs our app.
 from mcp.server.mcpserver import MCPServer  # The official MCP library's server class.
+
+# Let this file import our shared helpers in agents/common (two folders up, then "agents").
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "agents"))
+from common.observability import instrument_app, setup_tracing  # noqa: E402  Traces, hop logs, fault switches.
 
 # ---------------------------------------------------------------------------
 # 1. Create the server
@@ -97,6 +105,9 @@ if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8001"))  # Cloud Run sets PORT; locally we default to 8001.
     host = os.environ.get("HOST", "127.0.0.1")  # 127.0.0.1 = only this computer. Cloud Run uses 0.0.0.0.
     print(f"Calendar MCP server running at http://{host}:{port}/mcp  (Ctrl+C to stop)")
-    # Listen for agents over HTTP. stateless_http=True: every request stands alone,
+    setup_tracing("calendar-mcp")  # Turn on Cloud Trace (only when TRACE_TO_CLOUD=1).
+    # Build the MCP web app. stateless_http=True: every request stands alone,
     # so a server restart (common on Cloud Run) never breaks a connected agent.
-    mcp.run(transport="streamable-http", host=host, port=port, stateless_http=True)
+    app = mcp.streamable_http_app(stateless_http=True, host=host)
+    app = instrument_app(app, "calendar-mcp")  # Add the hop log (time + size of every message) and tracing.
+    uvicorn.run(app, host=host, port=port)  # Start listening for agents.
