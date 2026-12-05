@@ -26,6 +26,7 @@ from google.genai import types  # Gemini's message format: Content (a message) m
 
 from common.cloud_auth import GoogleIdTokenAuth  # Our helper: signs requests on Cloud Run (no-op locally).
 from common.observability import setup_tracing  # Our helper: sends traces to Cloud Trace (when turned on).
+from common.safety import REFUSAL, blocked_topic, log_safety, redact  # Our safety checker (rules in code).
 
 setup_tracing("coordinator")  # Must run BEFORE the HTTP client below is created, so its calls are traced.
 log = logging.getLogger("coordinator")
@@ -76,6 +77,8 @@ class HelperAgent(RemoteA2aAgent):
         loop = asyncio.get_running_loop()
         deadline = loop.time() + A2A_TIMEOUT_SECONDS  # The moment we stop waiting for this helper.
         events = super()._run_async_impl(ctx)  # RemoteA2aAgent does the real A2A work.
+        # Streaming progress: tell the student right away that a helper got the task.
+        yield self._progress(ctx, f"Sent to the {self._label()} agent. Working on it...")
         try:
             while True:
                 # Wait for the next event, but only until the deadline.
@@ -90,7 +93,9 @@ class HelperAgent(RemoteA2aAgent):
                     log.warning("Helper %s failed: %s", self.name, event.error_message)
                     # Same event, plus a friendly text the student can read.
                     event = event.model_copy(update={"content": self._friendly_text()})
-                yield event  # Pass the event on.
+                yield self._safe(event)  # Pass the event on, with private data hidden.
+                for call in event.get_function_calls():  # The helper is calling a tool: show progress.
+                    yield self._progress(ctx, f"The {self._label()} agent is using the tool {call.name}...")
         except (asyncio.TimeoutError, TimeoutError):  # The helper took longer than the limit.
             log.warning("Helper %s timed out after %.0f s", self.name, A2A_TIMEOUT_SECONDS)
             yield Event(author=self.name, invocation_id=ctx.invocation_id, content=self._friendly_text())
@@ -99,6 +104,30 @@ class HelperAgent(RemoteA2aAgent):
             yield Event(author=self.name, invocation_id=ctx.invocation_id, content=self._friendly_text())
         finally:
             await events.aclose()  # Stop the A2A call (if it's still running) and free its connection.
+
+    def _label(self) -> str:
+        """Readable name, like "it help"."""
+        return self.name.replace("_", " ")
+
+    def _progress(self, ctx, text: str) -> Event:
+        """A short "still working" message. partial=True: streamed to the chat page right away,
+        but not saved in the conversation history (so it doesn't confuse the AI model later)."""
+        return Event(author=self.name, invocation_id=ctx.invocation_id, partial=True,
+                     content=types.Content(role="model", parts=[types.Part(text="⏳ " + text)]))
+
+    def _safe(self, event: Event) -> Event:
+        """Safety rule 2: hide private data in any text the helper sends back."""
+        if not (event.content and event.content.parts):
+            return event
+        parts = []
+        for part in event.content.parts:
+            if part.text and not part.thought:
+                clean, found = redact(part.text)
+                if found:
+                    log_safety("coordinator", "redact", f"{self.name}: hid {', '.join(found)}")
+                part = part.model_copy(update={"text": clean})
+            parts.append(part)
+        return event.model_copy(update={"content": event.content.model_copy(update={"parts": parts})})
 
     def _friendly_text(self) -> types.Content:
         """A model message with our friendly error text."""
@@ -119,6 +148,33 @@ def helper(name: str, description: str, base_url: str) -> HelperAgent:
     )
 
 
+def block_unsafe_requests(callback_context):
+    """Safety rule 1 (runs BEFORE the Coordinator thinks): refuse actions on money, grades, health.
+
+    Returning a message here means: skip the AI model and the helpers, answer with this.
+    Returning None means: the request is fine, carry on as normal.
+    """
+    message = callback_context.user_content  # What the student just typed.
+    text = " ".join(p.text for p in (message.parts if message else []) if p.text)
+    topic = blocked_topic(text)
+    if topic is None:
+        return None
+    log_safety("coordinator", "block", f"refused an action on {topic}")
+    return types.Content(role="model", parts=[types.Part(text=REFUSAL.format(topic=topic))])
+
+
+def hide_private_data(callback_context, llm_response):
+    """Safety rule 2 for the Coordinator's OWN replies (runs AFTER its AI model answers)."""
+    if not (llm_response.content and llm_response.content.parts):
+        return None  # Nothing to check (None = keep the response as it is).
+    for part in llm_response.content.parts:
+        if part.text and not part.thought:
+            part.text, found = redact(part.text)
+            if found:
+                log_safety("coordinator", "redact", f"coordinator: hid {', '.join(found)}")
+    return llm_response
+
+
 root_agent = Agent(
     name="coordinator",  # Short ID, shown in logs.
     model=os.environ.get("GEMINI_MODEL", "gemini-3.8-flash"),  # Which Gemini model thinks for it.
@@ -134,6 +190,8 @@ root_agent = Agent(
         "can't help with that and suggest the right office. Do not transfer it.\n"
         "For anything else, say briefly what you can help with."
     ),
+    before_agent_callback=block_unsafe_requests,  # Safety rule 1, checked in code first.
+    after_model_callback=hide_private_data,  # Safety rule 2 for the Coordinator's own words.
     # sub_agents = the helpers this agent may hand work to. ADK gives the model a
     # "transfer_to_agent" tool and uses each helper's name + description to choose.
     sub_agents=[
