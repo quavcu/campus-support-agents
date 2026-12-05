@@ -34,6 +34,19 @@ Message types seen (JSON-RPC `method`):
   Each question = 1 `tools/list` + 1 `tools/call`. IT help also did a `tools/list` for the
   4 Canvas questions, where it only needed its own status tool.
 
+## Message count and total size (all 20 questions)
+
+| Link | Messages | Total sent | Total received |
+|---|---|---|---|
+| Student → Coordinator (`/run`) | 20 | small (one question each) | 535 KB (the full list of steps for each question) |
+| Coordinator ↔ helpers (A2A) | 16 | 25.7 KB | 135.2 KB |
+| Helpers ↔ MCP tool servers (MCP) | 20 | 5.2 KB | 17.8 KB |
+
+So 36 messages crossed between our services for 20 questions: 16 A2A hand-overs (4 grade
+questions never left the Coordinator) and 20 MCP tool messages. Counts and sizes come from the
+hop logs (`req_bytes`, `resp_bytes`), summed from [results/hops.csv](results/hops.csv)
+(messages × average size).
+
 ## What the numbers mean
 
 - **Almost all the time is Gemini thinking.** MCP tool calls take about 4 ms. An A2A hop takes
