@@ -1,0 +1,41 @@
+# curl -sv --http1.1 to the LIVE calendar-mcp service from Cloud Shell, 2026-12-05.
+# MCP tools/call list_slots(advisor="Chen"). The ID token is replaced with [token hidden].
+* Host calendar-mcp-855243034410.us-east4.run.app:443 was resolved.
+* IPv4: 34.143.79.2, 34.143.72.2, 34.143.75.2, 34.143.73.2, 34.143.74.2, 34.143.77.2, 34.143.76.2, 34.143.78.2
+*   Trying 34.143.79.2:443...
+* Connected to calendar-mcp-855243034410.us-east4.run.app (34.143.79.2) port 443
+* ALPN: curl offers http/1.1
+* TLSv1.3 (OUT), TLS handshake, Client hello (1):          [512 bytes]
+* TLSv1.3 (IN), TLS handshake, Server hello (2):           [122 bytes]
+* TLSv1.3 (IN), TLS handshake, Encrypted Extensions (8):   [21 bytes]
+* TLSv1.3 (IN), TLS handshake, Certificate (11):           [5266 bytes]
+* TLSv1.3 (IN), TLS handshake, CERT verify (15):           [78 bytes]
+* TLSv1.3 (IN), TLS handshake, Finished (20):              [52 bytes]
+* TLSv1.3 (OUT), TLS handshake, Finished (20):             [52 bytes]
+* SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384 / X25519 / id-ecPublicKey
+* ALPN: server accepted http/1.1
+* Server certificate:
+*  subject: CN=*.a.run.app
+*  start date: Nov  3 08:26:34 2026 GMT
+*  expire date: Jan 26 08:26:33 2027 GMT
+*  subjectAltName: host "calendar-mcp-855243034410.us-east4.run.app" matched cert's "*.us-east4.run.app"
+*  issuer: C=US; O=Google Trust Services; CN=WE2
+*  SSL certificate verify ok.
+> POST /mcp HTTP/1.1
+> Host: calendar-mcp-855243034410.us-east4.run.app
+> User-Agent: curl/8.5.0
+> Authorization: Bearer [token hidden]
+> Content-Type: application/json
+> Accept: application/json, text/event-stream
+> Content-Length: 108
+>
+< HTTP/1.1 200 OK
+< cache-control: no-cache, no-transform
+< content-type: text/event-stream
+< x-accel-buffering: no
+< date: Sat, 05 Dec 2026 07:30:25 GMT
+< server: Google Frontend
+< Transfer-Encoding: chunked
+<
+event: message
+data: {"jsonrpc":"2.0","id":1,"result":{"content":[{"text":"{\n  \"slot_id\": \"A4\",\n  \"advisor\": \"Dr. Chen\",\n  \"date\": \"2026-12-09\",\n  \"time\": \"11:00\"\n}","type":"text"}],"isError":false,"structuredContent":{"result":[{"slot_id":"A4","advisor":"Dr. Chen","date":"2026-12-09","time":"11:00"}]}}}

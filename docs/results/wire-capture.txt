@@ -1,0 +1,50 @@
+===== REST: GET /api/slots =====
+--- sent by the client ---
+GET /api/slots HTTP/1.1
+Accept-Encoding: identity
+Host: 127.0.0.1:9001
+User-Agent: Python-urllib/3.13
+Connection: close
+
+
+--- sent back by the server ---
+HTTP/1.1 200 OK
+date: Sat, 05 Dec 2026 07:30:05 GMT
+server: uvicorn
+content-length: 372
+content-type: application/json
+Connection: close
+
+[{"slot_id":"A1","advisor":"Dr. Rivera","date":"2026-12-08","time":"10:00"},{"slot_id":"A2","advisor":"Dr. Rivera","date":"2026-12-08","time":"14:00"},{"slot_id":"A4","advisor":"Dr. Chen","date":"2026-12-09","time":"11:00"},{"slot_id":"A5","advisor":"Dr. Patel","date":"2026-12-10","time":"13:00"},{"slot_id":"A6","advisor":"Dr. Patel","date":"2026-12-10","time":"15:30"}]
+
+===== MCP: POST /mcp tools/call =====
+--- sent by the client ---
+POST /mcp HTTP/1.1
+Accept-Encoding: identity
+Content-Length: 102
+Host: 127.0.0.1:9001
+User-Agent: Python-urllib/3.13
+Content-Type: application/json
+Accept: application/json, text/event-stream
+Connection: close
+
+{"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "list_slots", "arguments": {}}, "id": 1}
+--- sent back by the server ---
+HTTP/1.1 200 OK
+date: Sat, 05 Dec 2026 07:30:05 GMT
+server: uvicorn
+cache-control: no-cache, no-transform
+content-type: text/event-stream
+x-accel-buffering: no
+Transfer-Encoding: chunked
+Connection: close
+
+49b
+event: message
+data: {"jsonrpc":"2.0","id":1,"result":{"content":[{"text":"{\n  \"slot_id\": \"A1\",\n  \"advisor\": \"Dr. Rivera\",\n  \"date\": \"2026-12-08\",\n  \"time\": \"10:00\"\n}","type":"text"},{"text":"{\n  \"slot_id\": \"A2\",\n  \"advisor\": \"Dr. Rivera\",\n  \"date\": \"2026-12-08\",\n  \"time\": \"14:00\"\n}","type":"text"},{"text":"{\n  \"slot_id\": \"A4\",\n  \"advisor\": \"Dr. Chen\",\n  \"date\": \"2026-12-09\",\n  \"time\": \"11:00\"\n}","type":"text"},{"text":"{\n  \"slot_id\": \"A5\",\n  \"advisor\": \"Dr. Patel\",\n  \"date\": \"2026-12-10\",\n  \"time\": \"13:00\"\n}","type":"text"},{"text":"{\n  \"slot_id\": \"A6\",\n  \"advisor\": \"Dr. Patel\",\n  \"date\": \"2026-12-10\",\n  \"time\": \"15:30\"\n}","type":"text"}],"isError":false,"structuredContent":{"result":[{"slot_id":"A1","advisor":"Dr. Rivera","date":"2026-12-08","time":"10:00"},{"slot_id":"A2","advisor":"Dr. Rivera","date":"2026-12-08","time":"14:00"},{"slot_id":"A4","advisor":"Dr. Chen","date":"2026-12-09","time":"11:00"},{"slot_id":"A5","advisor":"Dr. Patel","date":"2026-12-10","time":"13:00"},{"slot_id":"A6","advisor":"Dr. Patel","date":"2026-12-10","time":"15:30"}]}}}
+
+
+0
+
+
+
