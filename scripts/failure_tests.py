@@ -5,8 +5,8 @@ Run it in Cloud Shell, from the project folder, while the chat-page proxy is run
     python3 scripts/failure_tests.py
 
 The tests (each one turns a fault ON, asks a question, turns the fault OFF, asks again):
-  1. Slow agent : the Library agent waits 45 s before answering. The Coordinator only
-                  waits 30 s (A2A_TIMEOUT_SECONDS), then gives the student a clear message.
+  1. Slow agent : the Library agent waits 60 s before answering. The Coordinator only
+                  waits 40 s (A2A_TIMEOUT_SECONDS), then gives the student a clear message.
   2. Dead tool  : the Tickets MCP server answers every request with "503 down".
                   The IT agent can't open a ticket; the student gets a clear message.
   3. Bad message: we send broken messages straight to the Advising agent (A2A) and the
@@ -88,12 +88,12 @@ def main():
     url = lambda service: f"https://{service}-{number}.{REGION}.run.app"  # noqa: E731
     results = {}
 
-    print("TEST 1: slow agent (Library waits 45 s; Coordinator gives up after 30 s)")
-    set_env("library", update="FAULT_DELAY_SECONDS=45")
+    print("TEST 1: slow agent (Library waits 60 s; Coordinator gives up after 40 s)")
+    set_env("library", update="FAULT_DELAY_SECONDS=60")
     during = ask("What events are happening at the library this week?")
     set_env("library", remove="FAULT_DELAY_SECONDS")
     after = ask("What events are happening at the library this week?")
-    results["1_slow_agent"] = {"fault": "library: FAULT_DELAY_SECONDS=45, timeout 30 s",
+    results["1_slow_agent"] = {"fault": "library: FAULT_DELAY_SECONDS=60, timeout 40 s",
                                "during": during, "after_fix": after}
 
     print("TEST 2: dead tool (Tickets MCP server answers 503 to everything)")

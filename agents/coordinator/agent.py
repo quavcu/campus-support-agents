@@ -13,6 +13,7 @@ The Coordinator learns about each one by reading its Agent Card.
 ADK finds this agent because the variable below is named exactly "root_agent".
 """
 
+import asyncio  # Lets us put a total time limit on a helper's whole answer.
 import logging  # Write warnings to the log (Cloud Logging on Cloud Run).
 import os  # Read settings from environment variables (ADK loads them from .env).
 
@@ -35,12 +36,15 @@ ADVISING_URL = os.environ.get("ADVISING_A2A_URL", "http://127.0.0.1:8101")
 IT_HELP_URL = os.environ.get("IT_HELP_A2A_URL", "http://127.0.0.1:8102")
 LIBRARY_URL = os.environ.get("LIBRARY_A2A_URL", "http://127.0.0.1:8103")
 
-# How long to wait for a helper before giving up (seconds). A slow helper must not freeze the chat.
-A2A_TIMEOUT_SECONDS = float(os.environ.get("A2A_TIMEOUT_SECONDS", "30"))
+# How long to wait for a helper's WHOLE answer before giving up (seconds).
+# A slow helper must not freeze the chat.
+A2A_TIMEOUT_SECONDS = float(os.environ.get("A2A_TIMEOUT_SECONDS", "40"))
 
 # One shared HTTP client for all A2A calls. GoogleIdTokenAuth adds our ID token to every
 # request on Cloud Run.
-#   timeout: give up on a helper after A2A_TIMEOUT_SECONDS (5 s to just connect).
+#   timeout: give up if the helper sends NOTHING for A2A_TIMEOUT_SECONDS (5 s to just connect).
+#            (A streaming helper could keep trickling data forever, so HelperAgent below
+#             also enforces a total time limit.)
 #   retries=2: if a CONNECTION fails (helper restarting, network blip), try 2 more times.
 #              (httpx only retries failed connections, never a request the helper already got,
 #               so a booking can't happen twice.)
@@ -69,8 +73,16 @@ class HelperAgent(RemoteA2aAgent):
     """
 
     async def _run_async_impl(self, ctx):  # ADK calls this to run the agent.
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + A2A_TIMEOUT_SECONDS  # The moment we stop waiting for this helper.
+        events = super()._run_async_impl(ctx)  # RemoteA2aAgent does the real A2A work.
         try:
-            async for event in super()._run_async_impl(ctx):  # Let RemoteA2aAgent do the real A2A work...
+            while True:
+                # Wait for the next event, but only until the deadline.
+                try:
+                    event = await asyncio.wait_for(anext(events), timeout=deadline - loop.time())
+                except StopAsyncIteration:  # The helper finished normally.
+                    break
                 parts = event.content.parts if event.content else None  # The pieces of this event, if any.
                 if parts and all(p.thought and p.text for p in parts):  # ...every piece is a thought text?
                     continue  # Skip it (don't show or save it).
@@ -79,9 +91,14 @@ class HelperAgent(RemoteA2aAgent):
                     # Same event, plus a friendly text the student can read.
                     event = event.model_copy(update={"content": self._friendly_text()})
                 yield event  # Pass the event on.
+        except (asyncio.TimeoutError, TimeoutError):  # The helper took longer than the limit.
+            log.warning("Helper %s timed out after %.0f s", self.name, A2A_TIMEOUT_SECONDS)
+            yield Event(author=self.name, invocation_id=ctx.invocation_id, content=self._friendly_text())
         except Exception as error:  # Anything that crashed instead of returning an error event.
             log.warning("Helper %s crashed: %r", self.name, error)
             yield Event(author=self.name, invocation_id=ctx.invocation_id, content=self._friendly_text())
+        finally:
+            await events.aclose()  # Stop the A2A call (if it's still running) and free its connection.
 
     def _friendly_text(self) -> types.Content:
         """A model message with our friendly error text."""

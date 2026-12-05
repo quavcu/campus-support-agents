@@ -102,7 +102,7 @@ gcloud run deploy library "${COMMON[@]}" --service-account "$(sa library)" \
 
 # Coordinator (uses the image's default command: the ADK chat page).
 gcloud run deploy coordinator "${COMMON[@]}" --service-account "$(sa coordinator)" \
-  --set-env-vars "$GEMINI_ENV,$OBS_ENV,ADVISING_A2A_URL=$(url advising),IT_HELP_A2A_URL=$(url it-help),LIBRARY_A2A_URL=$(url library),A2A_TIMEOUT_SECONDS=30"
+  --set-env-vars "$GEMINI_ENV,$OBS_ENV,ADVISING_A2A_URL=$(url advising),IT_HELP_A2A_URL=$(url it-help),LIBRARY_A2A_URL=$(url library),A2A_TIMEOUT_SECONDS=40"
 
 # ---------------------------------------------------------------------------
 echo "== 5. Who may call whom (least access)"

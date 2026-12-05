@@ -94,11 +94,15 @@ def main():
     # --- 1. Send the 20 questions ---
     rows = []
     for number, (expect, question) in enumerate(QUESTIONS, start=1):
-        result = ask(question)
+        try:
+            result = ask(question)
+        except Exception as error:  # A stuck or failed request is recorded, not fatal.
+            result = {"seconds": 120.0, "answer_bytes": 0, "steps": 0,
+                      "answered_by": "ERROR", "answer": repr(error)[:120]}
         result.update({"n": number, "expected": expect, "question": question,
                        "ok": result["answered_by"] == expect})
         rows.append(result)
-        print(f"{number:2d}. {result['seconds']:5.1f} s  {result['answered_by']:<11} {question[:50]}")
+        print(f"{number:2d}. {result['seconds']:5.1f} s  {result['answered_by']:<11} {question[:50]}", flush=True)
     with open(f"{OUT}/requests.csv", "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=["n", "expected", "answered_by", "ok", "seconds",
                                                "steps", "answer_bytes", "question", "answer"])
