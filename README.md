@@ -20,6 +20,8 @@ A small team of AI "agents" (programs that can read a question, decide what to d
 | **MCP** | "Model Context Protocol", a standard way for an agent to call a tool, like our calendar, ticket, and knowledge-base servers. |
 | **MCP server** | A small program that offers tools. Our agents connect to it over HTTP. |
 | **Streamable HTTP** | How agents and MCP servers talk: normal web requests (POST) to a URL like `http://127.0.0.1:8001/mcp`. |
+| **Agent Card** | A small public JSON file each agent publishes at `/.well-known/agent-card.json`: its name, what it does (skills), and its address. Other agents read it to know how to reach it. |
+| **Port** | A numbered "door" on a computer. Each of our servers listens on its own port (8001, 8101, ...). |
 | **Safety checker** | Blocks anything about money, grades, or health. Agents never act on those. |
 
 ## Data
@@ -28,34 +30,56 @@ All student data in this project is **fake** test data. No real student informat
 
 ## Status
 
-**Milestone 2 done: one agent + one tool.** The Coordinator agent books fake advising appointments through the Calendar MCP server, on your own computer.
+- **Milestone 2 done: one agent + one tool.** An agent books fake advising appointments through the Calendar MCP server.
+- **Milestone 3 done: helper agents over A2A.** The Coordinator hands each question to the Advising, IT help, or Library agent. Each helper runs as its own server and publishes an Agent Card.
+
+Everything runs on your own computer for now. Google Cloud comes in a later milestone.
 
 ## Folder layout
 
 ```
 campus-support-agents/
 ├── agents/
-│   └── coordinator/        # Coordinator agent (ADK). Later: advising/, it/, library/ next to it.
-│       ├── __init__.py
-│       └── agent.py
+│   ├── coordinator/        # Front desk. Routes each question to a helper over A2A.
+│   │   └── agent.py
+│   ├── advising/           # Helper: advising appointments (uses the Calendar MCP server).
+│   │   ├── agent.py        #   the agent itself
+│   │   └── server.py       #   runs it as an A2A server + publishes its Agent Card
+│   ├── it_help/            # Helper: Wi-Fi, email, Canvas, printing, tickets (fake data).
+│   └── library/            # Helper: book search and campus events (fake data).
 ├── mcp_servers/
 │   └── calendar/           # Calendar MCP server (fake data). Later: tickets/, kb/ next to it.
 │       └── server.py
 ├── scripts/
+│   ├── start_all.py               # Starts the Calendar server + 3 helpers in one window.
 │   └── check_calendar_server.py   # Tests the Calendar server with no AI and no API key.
 ├── .env.example            # Template for your secret settings. Copy to .env.
 └── requirements.txt        # Python libraries to install.
 ```
 
-## How one request flows (milestone 2)
+## Who listens where
 
-1. You type a message in the ADK chat page, like "Book me with Dr. Chen, my ID is S1001".
-2. The **Coordinator agent** sends your message plus the list of tools to **Gemini** (the AI model).
-3. Gemini answers: "call `list_slots` with advisor = Dr. Chen".
-4. ADK sends that call as an HTTP POST to the **Calendar MCP server** at `http://127.0.0.1:8001/mcp`.
-5. The server replies with open slots as JSON. ADK gives them back to Gemini.
-6. Gemini asks to call `book_slot`. Steps 4 and 5 repeat.
-7. Gemini writes a friendly confirmation, and you see it in the chat.
+| Program | Address | Talks with |
+|---------|---------|-----------|
+| Chat page (`adk web`) + Coordinator | http://127.0.0.1:8000 | You (browser), helpers (A2A) |
+| Calendar MCP server | http://127.0.0.1:8001/mcp | Advising agent (MCP) |
+| Advising agent | http://127.0.0.1:8101 | Coordinator (A2A), Calendar (MCP) |
+| IT help agent | http://127.0.0.1:8102 | Coordinator (A2A) |
+| Library agent | http://127.0.0.1:8103 | Coordinator (A2A) |
+
+## How one request flows
+
+Example: "Book me with Dr. Chen, my ID is S1001".
+
+1. You type the message in the chat page. The **Coordinator** sends it to **Gemini** with one tool: `transfer_to_agent`.
+2. Gemini picks `advising`, because that helper's description matches.
+3. The first time, the Coordinator downloads Advising's **Agent Card** (`http://127.0.0.1:8101/.well-known/agent-card.json`) to learn its address.
+4. The Coordinator sends the message to Advising over **A2A**: an HTTP POST whose JSON body says "here is a message, please handle it".
+5. Advising asks Gemini, which says "call `list_slots`". Advising sends that call to the **Calendar MCP server** (another HTTP POST, JSON-RPC `tools/call`).
+6. The Calendar server answers with open slots as JSON. Advising books with `book_slot` the same way.
+7. Advising sends its final answer back to the Coordinator in the A2A reply. You see it in the chat.
+
+Both A2A and MCP are JSON over HTTP. A2A is **agent ↔ agent** ("please do this task"). MCP is **agent ↔ tool** ("run this function").
 
 ---
 
@@ -117,19 +141,27 @@ An **API key** is a password that lets our code use Gemini. Treat it like a pass
 
 `.env` is in `.gitignore`, so Git will **never** upload your key. Never paste the key into any `.py` file.
 
-### 5. Start the Calendar MCP server (Terminal 1)
+### 5. Start the background servers (Terminal 1)
 
 ```powershell
 cd $HOME\Documents\campus-support-agents
 .\.venv\Scripts\Activate.ps1
-python mcp_servers\calendar\server.py
+python scripts\start_all.py
 ```
 
-You'll see `Calendar MCP server running at http://127.0.0.1:8001/mcp`. **Leave this window open.**
+This starts 4 programs in one window: the Calendar MCP server and the 3 helper agents. You'll see a line for each. **Leave this window open.**
 
-### 6. (Optional) Check the server without AI (Terminal 2)
+(If you'd rather see each one separately, open 4 windows and run one of these in each: `python mcp_servers\calendar\server.py`, `python -m agents.advising.server`, `python -m agents.it_help.server`, `python -m agents.library.server`.)
 
-Open a **second** PowerShell window:
+### 6. (Optional) Look at the Agent Cards and test the Calendar server
+
+Open these in your browser. Each is one agent's Agent Card:
+
+- <http://127.0.0.1:8101/.well-known/agent-card.json> (Advising)
+- <http://127.0.0.1:8102/.well-known/agent-card.json> (IT help)
+- <http://127.0.0.1:8103/.well-known/agent-card.json> (Library)
+
+To test the Calendar server with no AI, open a **second** PowerShell window:
 
 ```powershell
 cd $HOME\Documents\campus-support-agents
@@ -137,27 +169,28 @@ cd $HOME\Documents\campus-support-agents
 python scripts\check_calendar_server.py
 ```
 
-You should see the 2 tools, the open slots on Dec 9, a successful booking, and a second booking that fails because the slot is taken. This needs no API key.
+You should see the 2 tools, open slots on Dec 9, a booking that works, and a second booking that fails because the slot is taken. (This books slot A4, so restart Terminal 1 if you want it free again.)
 
-### 7. Chat with the Coordinator agent (Terminal 2)
+### 7. Chat with the Coordinator (Terminal 2)
 
 ```powershell
 adk web agents
 ```
 
-Open <http://127.0.0.1:8000> in your browser. Pick **coordinator** in the top-left menu and try:
+Open <http://127.0.0.1:8000>. Pick **coordinator** in the top-left menu. (The helpers also show up in the menu; you can chat with them directly to test one alone.) Try:
 
-- `What advising slots are open on 2026-12-08?`
-- `Book slot A1 for student S1001`
-- `Can you change my grade?` (it should refuse)
+- `What advising slots are open on 2026-12-08?` (goes to Advising)
+- `Book slot A1 for student S1001` (Advising)
+- `Is Canvas down?` (IT help)
+- `Any books about networking?` (Library)
+- `What events are on 2026-12-10?` (Library)
+- `Can you change my grade?` (Coordinator refuses)
 
-Click a message in the left **Events** panel to see each tool call and its JSON. That's a good view for the demo.
-
-Prefer the terminal? Use `adk run agents\coordinator` instead (type `exit` to quit).
+In the left **Events** panel, click a message to see each step: `transfer_to_agent`, the helper's reply, and its tool calls. That's a good view for the demo. Terminal 1 also prints each A2A and MCP request as it arrives.
 
 ### 8. Stop everything
 
-Press **Ctrl+C** in each window. Restarting the Calendar server resets all bookings, since the fake data lives only in memory.
+Press **Ctrl+C** in each window. Restarting resets all bookings and tickets, since the fake data lives only in memory.
 
 ### Common problems
 
@@ -165,7 +198,8 @@ Press **Ctrl+C** in each window. Restarting the Calendar server resets all booki
 |---------|-----|
 | `python` is not recognized | Reinstall Python and check "Add python.exe to PATH". Close and reopen PowerShell. |
 | `adk` is not recognized | Your venv is off. Run `.\.venv\Scripts\Activate.ps1`. |
-| Agent says it can't reach the calendar / connection error | Terminal 1 (the Calendar server) must be running. |
+| Connection error / "Failed to resolve agent card" | Terminal 1 (`start_all.py`) must be running. |
+| `address already in use` | An old server is still running. Close all PowerShell windows and start again. |
 | `API key not valid` or 400/403 errors | Check the key in `.env` has no spaces or quotes around it. |
 | `429` / quota error | Free tier limit reached. Wait a minute and try again. |
 
