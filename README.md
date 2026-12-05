@@ -33,7 +33,8 @@ All student data in this project is **fake** test data. No real student informat
 - **Milestone 2 done: one agent + one tool.** An agent books fake advising appointments through the Calendar MCP server.
 - **Milestone 3 done: helper agents over A2A.** The Coordinator hands each question to the Advising, IT help, or Library agent. Each helper runs as its own server and publishes an Agent Card.
 
-Everything runs on your own computer for now. Google Cloud comes in a later milestone.
+- **Tickets MCP server added.** IT help now opens and checks tickets through it.
+- **Ready for Google Cloud.** One `deploy/deploy.sh` script puts everything on Cloud Run. See [deploy/DEPLOY.md](deploy/DEPLOY.md).
 
 ## Folder layout
 
@@ -41,18 +42,22 @@ Everything runs on your own computer for now. Google Cloud comes in a later mile
 campus-support-agents/
 ├── agents/
 │   ├── coordinator/        # Front desk. Routes each question to a helper over A2A.
-│   │   └── agent.py
 │   ├── advising/           # Helper: advising appointments (uses the Calendar MCP server).
-│   │   ├── agent.py        #   the agent itself
-│   │   └── server.py       #   runs it as an A2A server + publishes its Agent Card
-│   ├── it_help/            # Helper: Wi-Fi, email, Canvas, printing, tickets (fake data).
-│   └── library/            # Helper: book search and campus events (fake data).
+│   ├── it_help/            # Helper: IT status + tickets (uses the Tickets MCP server).
+│   ├── library/            # Helper: book search and campus events (fake data).
+│   ├── common/
+│   │   └── cloud_auth.py   # Signs service-to-service calls on Cloud Run (does nothing locally).
+│   └── serve_a2a.py        # Runs one helper as an A2A server + publishes its Agent Card.
 ├── mcp_servers/
-│   └── calendar/           # Calendar MCP server (fake data). Later: tickets/, kb/ next to it.
-│       └── server.py
+│   ├── calendar/server.py  # Calendar MCP server (fake data).
+│   └── tickets/server.py   # Tickets MCP server (fake data).
 ├── scripts/
-│   ├── start_all.py               # Starts the Calendar server + 3 helpers in one window.
+│   ├── start_all.py               # Starts both MCP servers + 3 helpers in one window.
 │   └── check_calendar_server.py   # Tests the Calendar server with no AI and no API key.
+├── deploy/
+│   ├── deploy.sh           # Puts everything on Google Cloud Run.
+│   └── DEPLOY.md           # Beginner steps for deploying.
+├── Dockerfile              # Recipe for the container image Cloud Run runs.
 ├── .env.example            # Template for your secret settings. Copy to .env.
 └── requirements.txt        # Python libraries to install.
 ```
@@ -63,8 +68,9 @@ campus-support-agents/
 |---------|---------|-----------|
 | Chat page (`adk web`) + Coordinator | http://127.0.0.1:8000 | You (browser), helpers (A2A) |
 | Calendar MCP server | http://127.0.0.1:8001/mcp | Advising agent (MCP) |
+| Tickets MCP server | http://127.0.0.1:8002/mcp | IT help agent (MCP) |
 | Advising agent | http://127.0.0.1:8101 | Coordinator (A2A), Calendar (MCP) |
-| IT help agent | http://127.0.0.1:8102 | Coordinator (A2A) |
+| IT help agent | http://127.0.0.1:8102 | Coordinator (A2A), Tickets (MCP) |
 | Library agent | http://127.0.0.1:8103 | Coordinator (A2A) |
 
 ## How one request flows
@@ -149,9 +155,9 @@ cd $HOME\Documents\campus-support-agents
 python scripts\start_all.py
 ```
 
-This starts 4 programs in one window: the Calendar MCP server and the 3 helper agents. You'll see a line for each. **Leave this window open.**
+This starts 5 programs in one window: the 2 MCP servers and the 3 helper agents. You'll see a line for each. **Leave this window open.**
 
-(If you'd rather see each one separately, open 4 windows and run one of these in each: `python mcp_servers\calendar\server.py`, `python -m agents.advising.server`, `python -m agents.it_help.server`, `python -m agents.library.server`.)
+(If you'd rather see each one separately, open 5 windows and run one of these in each: `python mcp_servers\calendar\server.py`, `python mcp_servers\tickets\server.py`, `python agents\serve_a2a.py advising`, `python agents\serve_a2a.py it_help`, `python agents\serve_a2a.py library`.)
 
 ### 6. (Optional) Look at the Agent Cards and test the Calendar server
 
@@ -182,6 +188,8 @@ Open <http://127.0.0.1:8000>. Pick **coordinator** in the top-left menu. (The he
 - `What advising slots are open on 2026-12-08?` (goes to Advising)
 - `Book slot A1 for student S1001` (Advising)
 - `Is Canvas down?` (IT help)
+- `What's the status of ticket T002?` (IT help, via the Tickets MCP server)
+- `Printing is broken for me, please open a ticket. I'm S1001.` (IT help creates T003)
 - `Any books about networking?` (Library)
 - `What events are on 2026-12-10?` (Library)
 - `Can you change my grade?` (Coordinator refuses)

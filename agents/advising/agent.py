@@ -2,7 +2,7 @@
 
 It uses the Calendar MCP server's tools (list_slots, book_slot).
 The Coordinator sends it tasks over A2A. It runs as its own small web server
-(see server.py), so on Google Cloud it can be its own Cloud Run service.
+(see ../serve_a2a.py), so on Google Cloud it can be its own Cloud Run service.
 """
 
 import os  # Read settings from environment variables (.env).
@@ -11,6 +11,8 @@ from google.adk.agents import Agent  # ADK's agent class: AI model + instruction
 from google.adk.tools.mcp_tool import McpToolset  # Connects an agent to an MCP server's tools.
 from google.adk.tools.mcp_tool import StreamableHTTPConnectionParams  # "Reach the MCP server over HTTP".
 
+from common.cloud_auth import id_token_headers  # Our helper: signs requests on Cloud Run (no-op locally).
+
 # Where the Calendar MCP server lives. Locally: our own computer, port 8001.
 CALENDAR_MCP_URL = os.environ.get("CALENDAR_MCP_URL", "http://127.0.0.1:8001/mcp")
 
@@ -18,6 +20,8 @@ CALENDAR_MCP_URL = os.environ.get("CALENDAR_MCP_URL", "http://127.0.0.1:8001/mcp
 calendar_tools = McpToolset(
     connection_params=StreamableHTTPConnectionParams(url=CALENDAR_MCP_URL),
     tool_filter=["list_slots", "book_slot"],
+    # Before each call, add our ID token so the private Calendar service on Cloud Run lets us in.
+    header_provider=lambda context: id_token_headers(CALENDAR_MCP_URL),
 )
 
 root_agent = Agent(

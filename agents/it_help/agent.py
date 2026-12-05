@@ -1,12 +1,20 @@
-"""IT help agent: answers Wi-Fi, password, and system status questions.
+"""IT help agent: answers Wi-Fi, email, Canvas, printing, and password questions.
 
-Its tools are plain Python functions with FAKE data, for now.
-Later milestone: a Tickets MCP server replaces create_ticket below.
+Tools:
+  - check_system_status: a plain Python function with FAKE status data.
+  - create_ticket, get_ticket_status: from the Tickets MCP server.
 """
 
 import os  # Read settings from environment variables (.env).
 
 from google.adk.agents import Agent  # ADK's agent class.
+from google.adk.tools.mcp_tool import McpToolset  # Connects an agent to an MCP server's tools.
+from google.adk.tools.mcp_tool import StreamableHTTPConnectionParams  # "Reach the MCP server over HTTP".
+
+from common.cloud_auth import id_token_headers  # Our helper: signs requests on Cloud Run (no-op locally).
+
+# Where the Tickets MCP server lives. Locally: our own computer, port 8002.
+TICKETS_MCP_URL = os.environ.get("TICKETS_MCP_URL", "http://127.0.0.1:8002/mcp")
 
 # Fake status of campus IT systems.
 SYSTEM_STATUS = {
@@ -15,9 +23,6 @@ SYSTEM_STATUS = {
     "canvas": "Slow right now. Engineers are fixing it, expected by 5 PM.",
     "printing": "Down in the main library. Use the student center printers.",
 }
-
-# Fake help-desk tickets, kept in memory only. Restarting resets them.
-TICKETS = []
 
 
 def check_system_status(system: str) -> dict:
@@ -32,28 +37,25 @@ def check_system_status(system: str) -> dict:
     return {"system": system, "status": status}  # ADK sends this dict back to the model as JSON.
 
 
-def create_ticket(student_id: str, problem: str) -> dict:
-    """Open an IT help-desk ticket for a problem the tools can't fix.
-
-    Args:
-        student_id: The student's (fake) ID, like "S1001".
-        problem: A one-sentence description of the problem.
-    """
-    ticket_id = f"T{len(TICKETS) + 1:03d}"  # Make IDs like T001, T002, ...
-    TICKETS.append({"ticket_id": ticket_id, "student_id": student_id, "problem": problem})  # Save it.
-    return {"ticket_id": ticket_id, "message": "Ticket created. IT will email you within 1 business day."}
-
+# The Tickets server's tools, limited to these two names.
+ticket_tools = McpToolset(
+    connection_params=StreamableHTTPConnectionParams(url=TICKETS_MCP_URL),
+    tool_filter=["create_ticket", "get_ticket_status"],
+    # Before each call, add our ID token so the private Tickets service on Cloud Run lets us in.
+    header_provider=lambda context: id_token_headers(TICKETS_MCP_URL),
+)
 
 root_agent = Agent(
     name="it_help",  # Short ID used by the Coordinator.
     model=os.environ.get("GEMINI_MODEL", "gemini-3.8-flash"),
-    description="Answers campus IT questions (Wi-Fi, email, Canvas, printing) and opens help-desk tickets.",
+    description="Answers campus IT questions (Wi-Fi, email, Canvas, printing, passwords) and manages help-desk tickets.",
     instruction=(
         "You are the campus IT help assistant. Be short and friendly.\n"
         "Use check_system_status to see if a system is down.\n"
         "For password resets, tell the student to go to the (fake) page reset.campus.example.\n"
         "If you can't solve it, ask for the student's ID and call create_ticket.\n"
+        "If they ask about an existing ticket, call get_ticket_status with its ID (like T002).\n"
         "Never ask for or accept a password."
     ),
-    tools=[check_system_status, create_ticket],  # ADK turns these Python functions into tools.
+    tools=[check_system_status, ticket_tools],  # A Python function tool AND an MCP toolset, side by side.
 )

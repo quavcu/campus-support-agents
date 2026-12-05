@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Deploys the whole campus support system to Google Cloud Run.
+#
+# Run it in Google Cloud Shell (already signed in, already has gcloud and Docker):
+#     bash deploy/deploy.sh
+# It's safe to run again: each step skips or updates what already exists.
+#
+# What it creates (6 Cloud Run services, each with its OWN service account):
+#   calendar-mcp  tickets-mcp            <- MCP tool servers (private)
+#   advising  it-help  library           <- helper agents, A2A (private)
+#   coordinator                          <- front desk + chat page (private; you open it with a proxy)
+
+set -euo pipefail  # Stop at the first error, and treat unset variables as errors.
+
+# ---------------------------------------------------------------------------
+# Settings
+# ---------------------------------------------------------------------------
+PROJECT_ID="campus-support-agents"  # Our Google Cloud project.
+REGION="us-east4"                   # Northern Virginia data center (close to Richmond).
+REPO="campus-agents"                # Artifact Registry folder that stores our container image.
+IMAGE="$REGION-docker.pkg.dev/$PROJECT_ID/$REPO/app:latest"  # Full name of our image.
+MODEL="gemini-3.8-flash"            # Gemini model all agents use.
+
+gcloud config set project "$PROJECT_ID"  # Make every gcloud command below use our project.
+
+# Each project has a number. Cloud Run URLs are built from it, so we can know every
+# service's URL BEFORE deploying it: https://<service>-<project number>.<region>.run.app
+PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+url() { echo "https://$1-$PROJECT_NUMBER.$REGION.run.app"; }  # Usage: $(url advising)
+sa() { echo "sa-$1@$PROJECT_ID.iam.gserviceaccount.com"; }     # Usage: $(sa advising)
+
+# Settings every agent needs to call Gemini through our project (not the free API key).
+GEMINI_ENV="GOOGLE_GENAI_USE_ENTERPRISE=1,GOOGLE_CLOUD_PROJECT=$PROJECT_ID,GOOGLE_CLOUD_LOCATION=global,GEMINI_MODEL=$MODEL"
+
+# ---------------------------------------------------------------------------
+echo "== 1. Turn on the Google Cloud services we use"
+# ---------------------------------------------------------------------------
+gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
+  aiplatform.googleapis.com iam.googleapis.com
+
+# ---------------------------------------------------------------------------
+echo "== 2. Build the container image and upload it"
+# ---------------------------------------------------------------------------
+# Create the image storage folder, only if it doesn't exist yet ("||" = "otherwise").
+gcloud artifacts repositories describe "$REPO" --location "$REGION" >/dev/null 2>&1 || \
+  gcloud artifacts repositories create "$REPO" --repository-format=docker --location "$REGION"
+gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet  # Let Docker upload to it.
+docker build -t "$IMAGE" .  # Build the image from our Dockerfile.
+docker push "$IMAGE"        # Upload it.
+
+# ---------------------------------------------------------------------------
+echo "== 3. One service account (robot identity) per service"
+# ---------------------------------------------------------------------------
+for name in coordinator advising it-help library calendar-mcp tickets-mcp; do
+  gcloud iam service-accounts describe "$(sa $name)" >/dev/null 2>&1 || \
+    gcloud iam service-accounts create "sa-$name" --display-name "Campus $name"
+done
+sleep 15  # New service accounts take a few seconds to be visible everywhere.
+
+# Only the 4 agents may call Gemini. The MCP servers get no project roles at all.
+for name in coordinator advising it-help library; do
+  gcloud projects add-iam-policy-binding "$PROJECT_ID" --quiet --condition=None \
+    --member "serviceAccount:$(sa $name)" --role roles/aiplatform.user >/dev/null
+done
+
+# ---------------------------------------------------------------------------
+echo "== 4. Deploy the services"
+# ---------------------------------------------------------------------------
+# Shared options:
+#   --no-allow-unauthenticated : private. Callers need an ID token AND the Invoker role.
+#   --max-instances 1          : one copy only (our fake data lives in memory; also caps cost).
+COMMON=(--image "$IMAGE" --region "$REGION" --no-allow-unauthenticated --max-instances 1 --quiet)
+
+# MCP servers (tools).
+gcloud run deploy calendar-mcp "${COMMON[@]}" --service-account "$(sa calendar-mcp)" \
+  --command python --args mcp_servers/calendar/server.py
+gcloud run deploy tickets-mcp "${COMMON[@]}" --service-account "$(sa tickets-mcp)" \
+  --command python --args mcp_servers/tickets/server.py
+
+# Helper agents (A2A). PUBLIC_URL goes into each Agent Card so the Coordinator knows where to call.
+gcloud run deploy advising "${COMMON[@]}" --service-account "$(sa advising)" \
+  --command python --args agents/serve_a2a.py,advising \
+  --set-env-vars "$GEMINI_ENV,PUBLIC_URL=$(url advising),CALENDAR_MCP_URL=$(url calendar-mcp)/mcp"
+gcloud run deploy it-help "${COMMON[@]}" --service-account "$(sa it-help)" \
+  --command python --args agents/serve_a2a.py,it_help \
+  --set-env-vars "$GEMINI_ENV,PUBLIC_URL=$(url it-help),TICKETS_MCP_URL=$(url tickets-mcp)/mcp"
+gcloud run deploy library "${COMMON[@]}" --service-account "$(sa library)" \
+  --command python --args agents/serve_a2a.py,library \
+  --set-env-vars "$GEMINI_ENV,PUBLIC_URL=$(url library)"
+
+# Coordinator (uses the image's default command: the ADK chat page).
+gcloud run deploy coordinator "${COMMON[@]}" --service-account "$(sa coordinator)" \
+  --set-env-vars "$GEMINI_ENV,ADVISING_A2A_URL=$(url advising),IT_HELP_A2A_URL=$(url it-help),LIBRARY_A2A_URL=$(url library)"
+
+# ---------------------------------------------------------------------------
+echo "== 5. Who may call whom (least access)"
+# ---------------------------------------------------------------------------
+# allow <service> <caller>: give the caller's service account the Invoker role on that ONE service.
+allow() {
+  gcloud run services add-iam-policy-binding "$1" --region "$REGION" --quiet \
+    --member "serviceAccount:$(sa $2)" --role roles/run.invoker >/dev/null
+  echo "   $2 -> $1 allowed"
+}
+allow advising coordinator     # Coordinator may call the 3 helpers...
+allow it-help coordinator
+allow library coordinator
+allow calendar-mcp advising    # ...Advising may call Calendar...
+allow tickets-mcp it-help      # ...IT help may call Tickets. Nothing else is allowed.
+
+echo
+echo "Done! Open the chat page with:"
+echo "  gcloud run services proxy coordinator --region $REGION --port 8080"
+echo "then click Web Preview (the eye icon) > Preview on port 8080."

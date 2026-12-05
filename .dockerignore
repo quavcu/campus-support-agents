@@ -1,0 +1,10 @@
+# Files Docker must NOT copy into the image.
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+.git/
+__pycache__/
+*.pyc
+.adk/

@@ -95,6 +95,8 @@ def book_slot(slot_id: str, student_id: str) -> dict:
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8001"))  # Cloud Run sets PORT; locally we default to 8001.
-    host = os.environ.get("HOST", "127.0.0.1")  # 127.0.0.1 = only this computer can connect.
+    host = os.environ.get("HOST", "127.0.0.1")  # 127.0.0.1 = only this computer. Cloud Run uses 0.0.0.0.
     print(f"Calendar MCP server running at http://{host}:{port}/mcp  (Ctrl+C to stop)")
-    mcp.run(transport="streamable-http", host=host, port=port)  # Listen for agents over HTTP.
+    # Listen for agents over HTTP. stateless_http=True: every request stands alone,
+    # so a server restart (common on Cloud Run) never breaks a connected agent.
+    mcp.run(transport="streamable-http", host=host, port=port, stateless_http=True)
