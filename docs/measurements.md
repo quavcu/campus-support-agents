@@ -62,7 +62,12 @@ sending small updates. Fix: `HelperAgent` in `agents/coordinator/agent.py` now e
 - **Cloud Trace:** Trace Explorer. Every service sends spans, and a `traceparent` header
   rides along on every A2A and MCP call, so one question shows up as one trace across services.
   (You can also see the same `traceparent` inside the MCP messages in
-  [message-log.md](message-log.md).)
+  [message-log.md](message-log.md).) Checked on 2026-12-05: spans from the Coordinator,
+  helpers and MCP servers all show up (`invoke_agent it_help`, `a2a.server…`, `POST /mcp`).
+  Note: Cloud Run marks most requests "don't record", so we set `OTEL_TRACES_SAMPLER=always_on`
+  in `deploy/deploy.sh`. Without it, Cloud Trace stayed empty.
+
+![Cloud Trace explorer](images/cloud-trace-explorer.jpg)
 
 ## Cost
 
