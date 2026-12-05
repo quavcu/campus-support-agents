@@ -98,7 +98,26 @@ def book_slot(slot_id: str, student_id: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# 4. Start the server (only when this file is run directly)
+# 4. The SAME lookup as a plain REST endpoint (stretch goal: compare REST vs MCP)
+#    REST = "one URL per thing, use normal HTTP methods". No JSON-RPC wrapper,
+#    no tool list: the caller must already know the URL and the query parameters.
+#    Example: GET /api/slots?advisor=Chen
+# ---------------------------------------------------------------------------
+
+from starlette.requests import Request  # noqa: E402  The incoming HTTP request.
+from starlette.responses import JSONResponse  # noqa: E402  Send a Python list back as JSON.
+
+
+@mcp.custom_route("/api/slots", methods=["GET"])
+async def rest_list_slots(request: Request) -> JSONResponse:
+    """REST version of list_slots: same data, plain HTTP GET."""
+    date = request.query_params.get("date", "")  # ?date=2026-12-08 (optional)
+    advisor = request.query_params.get("advisor", "")  # ?advisor=Chen (optional)
+    return JSONResponse(list_slots(date=date, advisor=advisor))  # Reuse the tool's own code.
+
+
+# ---------------------------------------------------------------------------
+# 5. Start the server (only when this file is run directly)
 # ---------------------------------------------------------------------------
 
 if __name__ == "__main__":

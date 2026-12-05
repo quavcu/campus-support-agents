@@ -1,0 +1,4 @@
+kind,http_requests,runs,avg_ms,max_ms,bytes_sent,bytes_received
+REST GET /api/slots,1,50,2.1,2.54,127,517
+MCP tools/call (1 request),1,50,3.88,9.4,322,1406
+MCP full session (initialize + tools/list + tools/call),4,50,10.16,13.84,1283,3396
