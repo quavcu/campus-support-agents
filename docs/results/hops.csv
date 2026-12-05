@@ -1,0 +1,7 @@
+hop,messages,avg_ms,max_ms,avg_req_bytes,avg_resp_bytes,message_types
+"student -> coordinator (whole question, measured outside)",20,6202,13340,,26770,run
+coordinator -> advising (A2A),4,6115,9126,1609,9629,SendStreamingMessage x4
+coordinator -> it-help (A2A),8,4525,7737,1610,8053,SendStreamingMessage x8
+coordinator -> library (A2A),4,4024,4728,1608,8069,SendStreamingMessage x4
+advising -> calendar-mcp (MCP),8,4,5,244,1150,tools/call x4; tools/list x4
+it-help -> tickets-mcp (MCP),12,4,7,270,718,tools/call x4; tools/list x8

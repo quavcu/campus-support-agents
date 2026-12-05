@@ -33,7 +33,9 @@ sa() { echo "sa-$1@$PROJECT_ID.iam.gserviceaccount.com"; }     # Usage: $(sa adv
 GEMINI_ENV="GOOGLE_GENAI_USE_ENTERPRISE=1,GOOGLE_CLOUD_PROJECT=$PROJECT_ID,GOOGLE_CLOUD_LOCATION=global,GEMINI_MODEL=$MODEL"
 # Settings EVERY service gets: send traces to Cloud Trace, and log message bodies (fake data only)
 # so we can measure delays/sizes and build the message log. See agents/common/observability.py.
-OBS_ENV="TRACE_TO_CLOUD=1,LOG_MESSAGES=1"
+# OTEL_TRACES_SAMPLER=always_on: keep EVERY trace. (Cloud Run marks most incoming requests
+# "not sampled", and by default OpenTelemetry obeys that, so nothing reached Cloud Trace.)
+OBS_ENV="TRACE_TO_CLOUD=1,LOG_MESSAGES=1,OTEL_TRACES_SAMPLER=always_on"
 
 # ---------------------------------------------------------------------------
 echo "== 1. Turn on the Google Cloud services we use"

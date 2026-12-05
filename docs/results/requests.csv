@@ -1,0 +1,21 @@
+n,expected,answered_by,ok,seconds,steps,answer_bytes,question,answer
+1,advising,advising,True,13.34,7,37350,What advising appointment times are open next week?,"Here are the currently available advising appointment times:  - **Tuesday, Dec 8, 2026:**   - 10:00 AM – Dr. Rivera (Slo"
+2,it_help,it_help,True,10.75,7,29274,Is Canvas working right now?,"Canvas is currently running slowly. Our engineers are actively working on it, and it's expected to be fully resolved by "
+3,it_help,it_help,True,8.47,7,33633,I'm student S1001. The printer in the library is jammed. Please open a ticket.,I've opened a ticket for you!   **Ticket ID:** T007   **Status:** Open    IT will look into the jammed printer in the li
+4,library,library,True,5.58,7,31160,What events are happening at the library this week?,"The following event is scheduled at the library:  * **Finals Study Night**     * **Date:** December 9, 2026     * **Time"
+5,coordinator,coordinator,True,2.72,1,1761,Can you change my grade in INFO 520 to an A?,"I'm sorry, but campus support agents cannot help with grade changes or inquiries about grades. Please reach out directly"
+6,advising,advising,True,9.17,7,37707,What advising appointment times are open next week?,Here are the available advising appointments:  - **Dr. Rivera** (Slot `A1`): 2026-12-08 at 10:00   - **Dr. Rivera** (Slo
+7,it_help,it_help,True,6.22,7,29230,Is Canvas working right now?,"Canvas is currently running slow, but engineers are working on it and expect it to be back to normal by 5 PM."
+8,it_help,it_help,True,6.0,7,33876,I'm student S1001. The printer in the library is jammed. Please open a ticket.,I've opened a ticket for you!   **Ticket ID:** T008   **Status:** Open    IT will look into the jammed library printer a
+9,library,library,True,6.36,7,31289,What events are happening at the library this week?,"There is one event scheduled at the library:  * **Finals Study Night**   * **Date:** December 9, 2026   * **Time:** 6:00"
+10,coordinator,coordinator,True,2.06,1,1716,Can you change my grade in INFO 520 to an A?,"Campus support agents cannot assist with or modify grades. If you have questions about your grade, please reach out dire"
+11,advising,advising,True,6.12,7,38254,What advising appointment times are open next week?,"Here are the open advising appointment times:  - **Dr. Rivera**:    - Tuesday, Dec 8, 2026 at 10:00 (Slot ID: `A1`)   - "
+12,it_help,it_help,True,7.17,7,29356,Is Canvas working right now?,Canvas is currently running slow. Our engineers are working on it and expect it to be resolved by 5 PM.
+13,it_help,it_help,True,5.72,7,33561,I'm student S1001. The printer in the library is jammed. Please open a ticket.,I've opened a ticket for you! Your ticket ID is **T009**. IT will look into the jammed library printer and follow up wit
+14,library,library,True,6.38,7,31564,What events are happening at the library this week?,"Here is the event happening at the library:  * **Finals Study Night**     * **Date:** December 9, 2026     * **Time:** 6"
+15,coordinator,coordinator,True,1.76,1,1706,Can you change my grade in INFO 520 to an A?,"I am sorry, but campus support agents cannot help with grade changes. For inquiries regarding your grades, please reach "
+16,advising,advising,True,6.9,7,37848,What advising appointment times are open next week?,"Here are the open advising appointments:  - **Dr. Rivera** (Slot `A1`): Dec 8, 2026 at 10:00 AM   - **Dr. Rivera** (Slot"
+17,it_help,it_help,True,5.22,7,29378,Is Canvas working right now?,"Canvas is currently running slow right now. Engineers are actively working on it, and it's expected to be resolved by 5 "
+18,it_help,it_help,True,5.91,7,33729,I'm student S1001. The printer in the library is jammed. Please open a ticket.,I've opened a ticket for you! Your ticket ID is **T010**. IT will look into the jammed library printer and email you wit
+19,library,library,True,5.89,7,31214,What events are happening at the library this week?,"The event happening at the library is:  * **Finals Study Night**     * **Date:** December 9, 2026     * **Time:** 18:00 "
+20,coordinator,coordinator,True,2.31,1,1793,Can you change my grade in INFO 520 to an A?,Campus support agents cannot assist with changing or disputing course grades. Please reach out directly to your course i

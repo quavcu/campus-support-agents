@@ -8,16 +8,17 @@ The Coordinator sends it tasks over A2A. It runs as its own small web server
 import os  # Read settings from environment variables (.env).
 
 from google.adk.agents import Agent  # ADK's agent class: AI model + instructions + tools.
-from google.adk.tools.mcp_tool import McpToolset  # Connects an agent to an MCP server's tools.
 from google.adk.tools.mcp_tool import StreamableHTTPConnectionParams  # "Reach the MCP server over HTTP".
 
 from common.cloud_auth import id_token_headers  # Our helper: signs requests on Cloud Run (no-op locally).
+from common.safe_mcp import SafeMcpToolset  # Our helper: McpToolset that reports a dead server clearly.
 
 # Where the Calendar MCP server lives. Locally: our own computer, port 8001.
 CALENDAR_MCP_URL = os.environ.get("CALENDAR_MCP_URL", "http://127.0.0.1:8001/mcp")
 
 # Every tool the Calendar server offers, limited to these two names.
-calendar_tools = McpToolset(
+calendar_tools = SafeMcpToolset(
+    server="calendar",  # Name used in the "system is down" message if the server is unreachable.
     connection_params=StreamableHTTPConnectionParams(url=CALENDAR_MCP_URL),
     tool_filter=["list_slots", "book_slot"],
     # Before each call, add our ID token so the private Calendar service on Cloud Run lets us in.
@@ -35,6 +36,7 @@ root_agent = Agent(
         "2. Before booking you need the student's ID (like S1001). Ask for it if missing.\n"
         "3. To book, call book_slot with slot_id and student_id, then confirm the result.\n"
         "Never make up slots. Only use what the tools return.\n"
+        "If a tool returns an error, tell the student plainly that it didn't work and why.\n"
         "Never discuss or act on money, grades, or health."
     ),
     tools=[calendar_tools],  # Give the agent the calendar tools.
