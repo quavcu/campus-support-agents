@@ -9,14 +9,14 @@ Repo: github.com/quavcu/campus-support-agents · Target length: 2 to 3 pages.
 
 ---
 
-## 1. The problem (writer: [[TBD]])
+## 1. The problem (writer: Quang)
 
 Students ask one question that touches several offices: *"Move my advising meeting, and my
 laptop can't get on Wi-Fi."* One AI agent doing everything gets confused and needs access to
 everything. We split the work across a team of small agents, each with one job and only the
 access that job needs, and we studied the network traffic between them.
 
-## 2. What we built (writer: [[TBD]])
+## 2. What we built (writer: Quang)
 
 - **Coordinator agent**: reads the question and hands it to the right helper. A **safety checker**
   written in code blocks money, grades, and health actions and hides private data.
@@ -28,7 +28,7 @@ access that job needs, and we studied the network traffic between them.
 All agents are written in Python with **Google ADK** and use **Gemini** on **Vertex AI
 (Gemini Enterprise Agent Platform)**. All data is fake. See `docs/architecture.md` for both diagrams.
 
-## 3. How data moves (writer: [[TBD]])
+## 3. How data moves (writer: Quang)
 
 1. The student types in the ADK chat page. The browser sends it over **HTTPS** to the Coordinator;
    the reply streams back with **SSE** (the server sends the answer in pieces as it's ready).
@@ -45,7 +45,7 @@ All agents are written in Python with **Google ADK** and use **Gemini** on **Ver
 
 Real captured messages (fake student data) are in `docs/message-log.md`: an A2A `SendStreamingMessage` is about 1.6 KB, an MCP `tools/call` about 250 bytes.
 
-## 4. Security and safety (writer: [[TBD]])
+## 4. Security and safety (writer: Quang)
 
 - **TLS everywhere**: every service has an `https://...run.app` address; Cloud Run handles certificates.
 - **Private services**: all 6 services reject callers without a Google **ID token**. Outsiders
@@ -69,7 +69,7 @@ Real captured messages (fake student data) are in `docs/message-log.md`: an A2A 
   it then). Inside the system the student ID still reaches Advising and IT help, because they
   need it to book or open a ticket; it stays inside our private services.
 
-## 5. Measurements (writer: [[TBD]])
+## 5. Measurements (writer: Quang)
 
 We sent 20 test questions to the live system (`scripts/measure.py`): 4 each of advising times,
 Canvas status, printer ticket, library events, and a grade change (must be refused). Every service
@@ -99,7 +99,7 @@ What it means:
 - The test found a bug: one slow Library answer took 84 s because the timeout only fired on
   silence, and a streaming helper is never silent. We added a 40 s total limit per helper.
 
-## 6. Failure tests (writer: [[TBD]])
+## 6. Failure tests (writer: Quang)
 
 We broke one part at a time on the live system (`scripts/failure_tests.py`), using two "fault
 switches" every service has: a 60 s delay, or "answer everything with 503". **All 3 recovered.**
@@ -113,7 +113,7 @@ switches" every service has: a 60 s delay, or "answer everything with 503". **Al
 Before our fix, the dead-tool test showed a quiet failure: the IT agent said no ticket was needed
 instead of saying the system was down. That's why the fix matters.
 
-## 7. Why this architecture (writer: [[TBD]])
+## 7. Why this architecture (writer: Quang)
 
 - **Cloud Run**: runs any container, gives HTTPS automatically, scales to zero (cheap), and its
   built-in identity check (ID token + Invoker role) gives us access control with no extra code.
