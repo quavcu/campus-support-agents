@@ -1,0 +1,8 @@
+# Python libraries this project needs. Install them all with:
+#   pip install -r requirements.txt
+
+# Google's Agent Development Kit: builds and runs our AI agents.
+google-adk==2.16.0
+
+# Official Model Context Protocol library: builds our tool servers (calendar, later tickets + KB).
+mcp==2.3.0
