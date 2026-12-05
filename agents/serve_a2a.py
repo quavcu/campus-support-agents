@@ -21,10 +21,14 @@ load_dotenv()  # Do this FIRST, so the agent sees GOOGLE_API_KEY and other setti
 import uvicorn  # A small web server program that runs our app.
 from google.adk.a2a.utils.agent_to_a2a import to_a2a  # ADK helper: wraps an agent in an A2A web app.
 
+from common.observability import instrument_app, setup_tracing  # Our helper: traces, hop logs, fault switches.
+
 # Which port each helper uses on your computer.
 LOCAL_PORTS = {"advising": 8101, "it_help": 8102, "library": 8103}
 
 name = sys.argv[1]  # The word after the script name, e.g. "advising".
+service = name.replace("_", "-")  # Cloud Run service name, e.g. "it_help" -> "it-help".
+setup_tracing(service)  # Turn on Cloud Trace (only when TRACE_TO_CLOUD=1). Do this before the agent loads.
 root_agent = importlib.import_module(f"{name}.agent").root_agent  # Same as: from advising.agent import root_agent
 
 HOST = os.environ.get("HOST", "127.0.0.1")  # Where to listen. Cloud Run uses 0.0.0.0 (all network cards).
@@ -45,6 +49,7 @@ app = to_a2a(
     port=public.port or (443 if public.scheme == "https" else 80),  # https URLs have no port written; it's 443.
     protocol=public.scheme,  # "http" locally, "https" on Cloud Run.
 )
+app = instrument_app(app, service)  # Add the hop log (time + size of every message) and tracing.
 
 if __name__ == "__main__":  # Only when run directly (not when imported).
     print(f"{name} agent (A2A) listening on {HOST}:{PORT}, card says {public.geturl()}  (Ctrl+C to stop)")

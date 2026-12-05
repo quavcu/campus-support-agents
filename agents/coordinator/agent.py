@@ -13,14 +13,21 @@ The Coordinator learns about each one by reading its Agent Card.
 ADK finds this agent because the variable below is named exactly "root_agent".
 """
 
+import logging  # Write warnings to the log (Cloud Logging on Cloud Run).
 import os  # Read settings from environment variables (ADK loads them from .env).
 
 import httpx  # HTTP library used for the A2A calls.
 from a2a.utils.constants import AGENT_CARD_WELL_KNOWN_PATH  # "/.well-known/agent-card.json"
 from google.adk.agents import Agent  # ADK's agent class: AI model + instructions + tools.
+from google.adk.events import Event  # One step of a conversation (a message, a tool call, ...).
 from google.adk.agents.remote_a2a_agent import RemoteA2aAgent  # A stand-in for an agent on another server.
+from google.genai import types  # Gemini's message format: Content (a message) made of Parts (text pieces).
 
 from common.cloud_auth import GoogleIdTokenAuth  # Our helper: signs requests on Cloud Run (no-op locally).
+from common.observability import setup_tracing  # Our helper: sends traces to Cloud Trace (when turned on).
+
+setup_tracing("coordinator")  # Must run BEFORE the HTTP client below is created, so its calls are traced.
+log = logging.getLogger("coordinator")
 
 # Where each helper agent's A2A server lives. Locally: our own computer, ports 8101-8103.
 # On Cloud Run the deploy script sets these to the https://...run.app addresses.
@@ -28,9 +35,26 @@ ADVISING_URL = os.environ.get("ADVISING_A2A_URL", "http://127.0.0.1:8101")
 IT_HELP_URL = os.environ.get("IT_HELP_A2A_URL", "http://127.0.0.1:8102")
 LIBRARY_URL = os.environ.get("LIBRARY_A2A_URL", "http://127.0.0.1:8103")
 
-# One shared HTTP client for all A2A calls. GoogleIdTokenAuth adds our ID token to
-# every request on Cloud Run. timeout=120: give a helper up to 2 minutes to answer.
-a2a_http_client = httpx.AsyncClient(auth=GoogleIdTokenAuth(), timeout=120)
+# How long to wait for a helper before giving up (seconds). A slow helper must not freeze the chat.
+A2A_TIMEOUT_SECONDS = float(os.environ.get("A2A_TIMEOUT_SECONDS", "30"))
+
+# One shared HTTP client for all A2A calls. GoogleIdTokenAuth adds our ID token to every
+# request on Cloud Run.
+#   timeout: give up on a helper after A2A_TIMEOUT_SECONDS (5 s to just connect).
+#   retries=2: if a CONNECTION fails (helper restarting, network blip), try 2 more times.
+#              (httpx only retries failed connections, never a request the helper already got,
+#               so a booking can't happen twice.)
+a2a_http_client = httpx.AsyncClient(
+    auth=GoogleIdTokenAuth(),
+    timeout=httpx.Timeout(A2A_TIMEOUT_SECONDS, connect=5),
+    transport=httpx.AsyncHTTPTransport(retries=2),
+)
+
+# What the student sees when a helper fails, instead of a blank answer or a crash.
+FRIENDLY_ERROR = (
+    "Sorry, the {name} service isn't responding right now, so I couldn't finish this. "
+    "Please try again in a minute. If it keeps happening, contact the campus help desk."
+)
 
 
 class HelperAgent(RemoteA2aAgent):
@@ -39,14 +63,30 @@ class HelperAgent(RemoteA2aAgent):
     While a helper works, A2A streams progress updates. ADK marks them as "thoughts",
     and the last one is a copy of the final answer, so the chat showed every answer twice.
     Here we skip text-only thought events and keep everything else (tool calls, final answer).
+
+    It also turns failures (helper too slow, helper down, broken reply) into a clear,
+    friendly answer for the student, and logs the real error for us.
     """
 
     async def _run_async_impl(self, ctx):  # ADK calls this to run the agent.
-        async for event in super()._run_async_impl(ctx):  # Let RemoteA2aAgent do the real A2A work...
-            parts = event.content.parts if event.content else None  # The pieces of this event, if any.
-            if parts and all(p.thought and p.text for p in parts):  # ...every piece is a thought text?
-                continue  # Skip it (don't show or save it).
-            yield event  # Pass every other event on, unchanged.
+        try:
+            async for event in super()._run_async_impl(ctx):  # Let RemoteA2aAgent do the real A2A work...
+                parts = event.content.parts if event.content else None  # The pieces of this event, if any.
+                if parts and all(p.thought and p.text for p in parts):  # ...every piece is a thought text?
+                    continue  # Skip it (don't show or save it).
+                if event.error_message and not event.content:  # A failure event with nothing to show?
+                    log.warning("Helper %s failed: %s", self.name, event.error_message)
+                    # Same event, plus a friendly text the student can read.
+                    event = event.model_copy(update={"content": self._friendly_text()})
+                yield event  # Pass the event on.
+        except Exception as error:  # Anything that crashed instead of returning an error event.
+            log.warning("Helper %s crashed: %r", self.name, error)
+            yield Event(author=self.name, invocation_id=ctx.invocation_id, content=self._friendly_text())
+
+    def _friendly_text(self) -> types.Content:
+        """A model message with our friendly error text."""
+        text = FRIENDLY_ERROR.format(name=self.name.replace("_", " "))
+        return types.Content(role="model", parts=[types.Part(text=text)])
 
 
 def helper(name: str, description: str, base_url: str) -> HelperAgent:

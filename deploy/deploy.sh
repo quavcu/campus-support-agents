@@ -31,12 +31,16 @@ sa() { echo "sa-$1@$PROJECT_ID.iam.gserviceaccount.com"; }     # Usage: $(sa adv
 
 # Settings every agent needs to call Gemini through our project (not the free API key).
 GEMINI_ENV="GOOGLE_GENAI_USE_ENTERPRISE=1,GOOGLE_CLOUD_PROJECT=$PROJECT_ID,GOOGLE_CLOUD_LOCATION=global,GEMINI_MODEL=$MODEL"
+# Settings EVERY service gets: send traces to Cloud Trace, and log message bodies (fake data only)
+# so we can measure delays/sizes and build the message log. See agents/common/observability.py.
+OBS_ENV="TRACE_TO_CLOUD=1,LOG_MESSAGES=1"
 
 # ---------------------------------------------------------------------------
 echo "== 1. Turn on the Google Cloud services we use"
 # ---------------------------------------------------------------------------
 gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
-  aiplatform.googleapis.com iam.googleapis.com cloudbuild.googleapis.com
+  aiplatform.googleapis.com iam.googleapis.com cloudbuild.googleapis.com \
+  cloudtrace.googleapis.com logging.googleapis.com
 
 # ---------------------------------------------------------------------------
 echo "== 2. Build the container image and upload it"
@@ -65,6 +69,11 @@ for name in coordinator advising it-help library; do
   gcloud projects add-iam-policy-binding "$PROJECT_ID" --quiet --condition=None \
     --member "serviceAccount:$(sa $name)" --role roles/aiplatform.user >/dev/null
 done
+# Every service may WRITE traces to Cloud Trace (it can't read anything with this role).
+for name in coordinator advising it-help library calendar-mcp tickets-mcp; do
+  gcloud projects add-iam-policy-binding "$PROJECT_ID" --quiet --condition=None \
+    --member "serviceAccount:$(sa $name)" --role roles/cloudtrace.agent >/dev/null
+done
 
 # ---------------------------------------------------------------------------
 echo "== 4. Deploy the services"
@@ -76,24 +85,24 @@ COMMON=(--image "$IMAGE" --region "$REGION" --no-allow-unauthenticated --max-ins
 
 # MCP servers (tools).
 gcloud run deploy calendar-mcp "${COMMON[@]}" --service-account "$(sa calendar-mcp)" \
-  --command python --args mcp_servers/calendar/server.py
+  --command python --args mcp_servers/calendar/server.py --set-env-vars "$OBS_ENV,GOOGLE_CLOUD_PROJECT=$PROJECT_ID"
 gcloud run deploy tickets-mcp "${COMMON[@]}" --service-account "$(sa tickets-mcp)" \
-  --command python --args mcp_servers/tickets/server.py
+  --command python --args mcp_servers/tickets/server.py --set-env-vars "$OBS_ENV,GOOGLE_CLOUD_PROJECT=$PROJECT_ID"
 
 # Helper agents (A2A). PUBLIC_URL goes into each Agent Card so the Coordinator knows where to call.
 gcloud run deploy advising "${COMMON[@]}" --service-account "$(sa advising)" \
   --command python --args agents/serve_a2a.py,advising \
-  --set-env-vars "$GEMINI_ENV,PUBLIC_URL=$(url advising),CALENDAR_MCP_URL=$(url calendar-mcp)/mcp"
+  --set-env-vars "$GEMINI_ENV,$OBS_ENV,PUBLIC_URL=$(url advising),CALENDAR_MCP_URL=$(url calendar-mcp)/mcp"
 gcloud run deploy it-help "${COMMON[@]}" --service-account "$(sa it-help)" \
   --command python --args agents/serve_a2a.py,it_help \
-  --set-env-vars "$GEMINI_ENV,PUBLIC_URL=$(url it-help),TICKETS_MCP_URL=$(url tickets-mcp)/mcp"
+  --set-env-vars "$GEMINI_ENV,$OBS_ENV,PUBLIC_URL=$(url it-help),TICKETS_MCP_URL=$(url tickets-mcp)/mcp"
 gcloud run deploy library "${COMMON[@]}" --service-account "$(sa library)" \
   --command python --args agents/serve_a2a.py,library \
-  --set-env-vars "$GEMINI_ENV,PUBLIC_URL=$(url library)"
+  --set-env-vars "$GEMINI_ENV,$OBS_ENV,PUBLIC_URL=$(url library)"
 
 # Coordinator (uses the image's default command: the ADK chat page).
 gcloud run deploy coordinator "${COMMON[@]}" --service-account "$(sa coordinator)" \
-  --set-env-vars "$GEMINI_ENV,ADVISING_A2A_URL=$(url advising),IT_HELP_A2A_URL=$(url it-help),LIBRARY_A2A_URL=$(url library)"
+  --set-env-vars "$GEMINI_ENV,$OBS_ENV,ADVISING_A2A_URL=$(url advising),IT_HELP_A2A_URL=$(url it-help),LIBRARY_A2A_URL=$(url library),A2A_TIMEOUT_SECONDS=30"
 
 # ---------------------------------------------------------------------------
 echo "== 5. Who may call whom (least access)"
