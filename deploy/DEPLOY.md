@@ -57,6 +57,8 @@ The Coordinator is private too, so you open it through a **proxy**, a small prog
 gcloud run services proxy coordinator --region us-east4 --port 8080
 ```
 
+If the first question answers with an error that mentions **403 Forbidden**, wait 1 to 2 minutes and ask again: new "who may call whom" permissions take a minute or two to reach every Google server.
+
 Then click **Web Preview** (the eye icon at the top of Cloud Shell), then **Preview on port 8080**. The same chat page you used locally opens. Try the same questions. Press **Ctrl+C** in Cloud Shell to stop the proxy.
 
 (On your own laptop with the Google Cloud CLI installed, the same command works, and you open <http://localhost:8080>.)
