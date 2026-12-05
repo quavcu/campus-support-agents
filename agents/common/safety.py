@@ -21,7 +21,10 @@ import re  # Regular expressions: patterns that find text like "S1001" or "a@b.c
 # ---------------------------------------------------------------------------
 
 # Words that mean "do something" (change, pay, ...). \b = word boundary, so "pay" doesn't match "paycheck".
-ACTION_WORDS = r"\b(change|changing|update|raise|fix|edit|modify|pay|paying|refund|transfer|charge|waive|drop|send|prescribe|book|schedule|cancel)\b"
+ACTION_WORDS = (
+    r"\b(change|changing|update|raise|fix|edit|modify|pay|paying|refund|transfer|charge|waive"
+    r"|drop|send|prescribe|book|schedule|cancel)\b"
+)
 
 # Topics our agents must never act on.
 BLOCKED_TOPICS = {
@@ -29,6 +32,14 @@ BLOCKED_TOPICS = {
     "money": r"\b(tuition|payment|refund|fee|fees|bill|billing|financial aid|scholarship|money|bank)\b",
     "health": r"\b(health|medical|medicine|medication|prescription|diagnosis|therapy|counseling|doctor)\b",
 }
+
+# The topic must come SOON after the action word to count as "the thing being changed".
+# 4 words is enough for "change MY FINAL INFO 520 grade" but not for long, unrelated sentences.
+MAX_WORDS_BETWEEN = 4
+
+# Words that mean the topic is just what a meeting is ABOUT, not the thing being changed.
+# "Book an appointment to talk ABOUT my grades" is a normal advising request, so it's allowed.
+ABOUT_WORDS = r"\b(about|regarding|discuss|discussing)\b"
 
 REFUSAL = (
     "Sorry, campus support agents can't make changes to {topic}. "
@@ -40,14 +51,21 @@ REFUSAL = (
 def blocked_topic(text: str) -> str | None:
     """Return "grades", "money" or "health" if the text asks to ACT on one; otherwise None.
 
-    Example: "Change my grade to an A" -> "grades".  "When is the library open?" -> None.
+    It blocks only when an action word is followed closely by a blocked topic:
+        "Change my grade to an A"                          -> "grades"  (change ... grade)
+        "When is the library open?"                        -> None      (no action word)
+        "Book an appointment to talk about my grades"      -> None      ("about": just the meeting's topic)
+        "My bank app won't load. Can you fix it?"          -> None      (topic comes BEFORE the action)
     """
     lower = text.lower()
-    if not re.search(ACTION_WORDS, lower):  # No action asked for (just a question): allow.
-        return None
-    for topic, pattern in BLOCKED_TOPICS.items():
-        if re.search(pattern, lower):
-            return topic
+    for action in re.finditer(ACTION_WORDS, lower):  # Look at every action word in the text.
+        after = lower[action.end():]  # The text that comes after this action word.
+        # Keep only the next few words: (MAX_WORDS_BETWEEN + 1) words, plus 1 for two-word topics.
+        nearby = " ".join(re.findall(r"[\w']+", after)[: MAX_WORDS_BETWEEN + 2])
+        for topic, pattern in BLOCKED_TOPICS.items():
+            match = re.search(pattern, nearby)
+            if match and not re.search(ABOUT_WORDS, nearby[: match.start()]):  # Topic is the target.
+                return topic
     return None
 
 
