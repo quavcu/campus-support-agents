@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploys the whole campus support system to Google Cloud Run.
 #
-# Run it in Google Cloud Shell (already signed in, already has gcloud and Docker):
+# Run it in Google Cloud Shell (already signed in, already has gcloud):
 #     bash deploy/deploy.sh
 # It's safe to run again: each step skips or updates what already exists.
 #
@@ -36,7 +36,7 @@ GEMINI_ENV="GOOGLE_GENAI_USE_ENTERPRISE=1,GOOGLE_CLOUD_PROJECT=$PROJECT_ID,GOOGL
 echo "== 1. Turn on the Google Cloud services we use"
 # ---------------------------------------------------------------------------
 gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
-  aiplatform.googleapis.com iam.googleapis.com
+  aiplatform.googleapis.com iam.googleapis.com cloudbuild.googleapis.com
 
 # ---------------------------------------------------------------------------
 echo "== 2. Build the container image and upload it"
@@ -44,9 +44,10 @@ echo "== 2. Build the container image and upload it"
 # Create the image storage folder, only if it doesn't exist yet ("||" = "otherwise").
 gcloud artifacts repositories describe "$REPO" --location "$REGION" >/dev/null 2>&1 || \
   gcloud artifacts repositories create "$REPO" --repository-format=docker --location "$REGION"
-gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet  # Let Docker upload to it.
-docker build -t "$IMAGE" .  # Build the image from our Dockerfile.
-docker push "$IMAGE"        # Upload it.
+# Cloud Build builds the image from our Dockerfile on Google's servers and stores it
+# in Artifact Registry. (Building with Docker inside Cloud Shell failed to upload:
+# "connection refused" to the registry, so we let Google build it next to the registry.)
+gcloud builds submit --tag "$IMAGE" .
 
 # ---------------------------------------------------------------------------
 echo "== 3. One service account (robot identity) per service"

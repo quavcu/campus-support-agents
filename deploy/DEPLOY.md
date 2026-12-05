@@ -29,7 +29,7 @@ This puts all 6 parts of the system on **Cloud Run** (Google's service that runs
 
 ### 1. Get the code into Cloud Shell
 
-**Cloud Shell** is a free Linux terminal in your browser. It's already signed in to your Google account and has `gcloud` and Docker installed.
+**Cloud Shell** is a free Linux terminal in your browser. It's already signed in to your Google account and has `gcloud` installed. The script builds our container with **Cloud Build** (Google builds it on its own servers), because uploading from Cloud Shell with Docker was refused.
 
 1. On GitHub, open the repo. Switch to the branch you want to deploy: `main`, or the PR branch `claude/project-thread-3w83u4` if the PR isn't merged yet.
 2. Click the green **Code** button, then **Download ZIP**.
