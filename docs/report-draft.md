@@ -69,7 +69,7 @@ Real captured messages (fake student data) are in `docs/message-log.md`: an A2A 
   it then). Inside the system the student ID still reaches Advising and IT help, because they
   need it to book or open a ticket; it stays inside our private services.
 
-## 5. Measurements (writer: Quang)
+## 5. Measurements (writer: Raj)
 
 We sent 20 test questions to the live system (`scripts/measure.py`): 4 each of advising times,
 Canvas status, printer ticket, library events, and a grade change (must be refused). Every service
@@ -99,7 +99,7 @@ What it means:
 - The test found a bug: one slow Library answer took 84 s because the timeout only fired on
   silence, and a streaming helper is never silent. We added a 40 s total limit per helper.
 
-## 6. Failure tests (writer: Quang)
+## 6. Failure tests (writer: Raj)
 
 We broke one part at a time on the live system (`scripts/failure_tests.py`), using two "fault
 switches" every service has: a 60 s delay, or "answer everything with 503". **All 3 recovered.**
@@ -113,7 +113,7 @@ switches" every service has: a 60 s delay, or "answer everything with 503". **Al
 Before our fix, the dead-tool test showed a quiet failure: the IT agent said no ticket was needed
 instead of saying the system was down. That's why the fix matters.
 
-## 7. Why this architecture (writer: Quang)
+## 7. Why this architecture (writer: Raj)
 
 - **Cloud Run**: runs any container, gives HTTPS automatically, scales to zero (cheap), and its
   built-in identity check (ID token + Invoker role) gives us access control with no extra code.
@@ -125,7 +125,7 @@ instead of saying the system was down. That's why the fix matters.
   though our measurements show the hops cost milliseconds next to seconds of Gemini time;
   in-memory fake data resets on restart, so we keep `max-instances 1`.
 
-## 8. What we learned and next steps (writer: Quang)
+## 8. What we learned and next steps (writer: Raj)
 
 [[TBD: 3 to 5 sentences.]] Possible next steps: a Knowledge Base MCP server for the library,
 Pub/Sub for background jobs, a real database instead of in-memory data.
