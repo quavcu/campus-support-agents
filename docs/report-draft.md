@@ -18,8 +18,8 @@ access that job needs, and we studied the network traffic between them.
 
 ## 2. What we built (writer: [[TBD]])
 
-- **Coordinator agent**: reads the question and hands it to the right helper. It refuses
-  money, grades, and health questions.
+- **Coordinator agent**: reads the question and hands it to the right helper. A **safety checker**
+  written in code blocks money, grades, and health actions and hides private data.
 - **Advising agent**: lists and books advising slots using the **Calendar MCP server**.
 - **IT help agent**: checks system status and opens or looks up tickets using the **Tickets MCP server**.
 - **Library and events agent**: searches books and lists campus events.
@@ -38,7 +38,10 @@ All agents are written in Python with **Google ADK** and use **Gemini** on **Ver
 3. The helper asks Gemini what to do. If it needs a tool it calls the **MCP** server.
 4. A2A and MCP are both **JSON-RPC 2.0 over HTTPS**: a JSON request with `method` and `params`,
    and a JSON reply with the same `id`.
-5. The helper streams "working" updates, then the final answer, back to the Coordinator.
+5. The helper streams status updates (submitted → working → done) back to the Coordinator, which
+   turns them into short progress messages for the student ("⏳ Sent to the IT help agent...",
+   "⏳ using the tool create_ticket..."). In our test the updates arrived at 4.0 s and 6.2 s and the
+   answer at 8.3 s, so the student isn't left staring at a blank screen.
 
 Real captured messages (fake student data) are in `docs/message-log.md`: an A2A `SendStreamingMessage` is about 1.6 KB, an MCP `tools/call` about 250 bytes.
 
@@ -50,10 +53,21 @@ Real captured messages (fake student data) are in `docs/message-log.md`: an A2A 
   **401/403** before it reaches our code (seen in Cloud Logging as "The request was not authenticated").
 - **One service account per service, least access**: the Coordinator may call only the 3 helpers;
   Advising may call only Calendar; IT help only Tickets. MCP servers can't call Gemini.
-- **Safety rules**: the Coordinator refuses money, grades, and health requests; IT help never
-  accepts passwords; the MCP servers never return other students' IDs (private data stays inside).
-  These rules are in the agents' instructions; the grade question was refused 4 out of 4 times
-  in our measurement run, without ever reaching a helper.
+- **Safety checker in code** (`agents/common/safety.py`), two rules the AI model can't skip:
+  1. **Block money, grades, health actions.** Runs *before* any model (an ADK
+     `before_agent_callback`). An action word plus a blocked topic ("change my grade",
+     "refund my tuition", "send my medical records") gets a fixed refusal in **0.1 s**; no model
+     or helper runs.
+  2. **Private data never leaves in an answer.** Every helper reply and the Coordinator's own
+     words pass through a filter that replaces student IDs, emails, phone numbers and SSN-like
+     numbers with `[hidden]`.
+  Each time a rule fires it writes a log line (`jsonPayload.event="safety"`). Tests: 7 offline
+  unit tests and **5 of 5** live tests passed.
+- **Second layer**: the agents' instructions also say never to act on money, grades, or health,
+  and IT help never accepts passwords. The MCP servers never return other students' IDs.
+- **Limits**: rule 1 matches keywords, so unusual wording could slip past (the instructions catch
+  it then). Inside the system the student ID still reaches Advising and IT help, because they
+  need it to book or open a ticket; it stays inside our private services.
 
 ## 5. Measurements (writer: [[TBD]])
 
@@ -80,7 +94,8 @@ What it means:
 - **The network itself is fast**: all services are in one region (us-east4), so HTTPS hops add very little.
 - **A2A replies are bigger than MCP replies** because A2A streams status updates
   (submitted → working → completed) instead of one answer.
-- Grade questions were fastest (about 2 s) because only the Coordinator ran.
+- Grade questions were fastest (about 2 s) because only the Coordinator ran. With the safety
+  checker added later, they're blocked in 0.1 s because no model runs at all.
 - The test found a bug: one slow Library answer took 84 s because the timeout only fired on
   silence, and a streaming helper is never silent. We added a 40 s total limit per helper.
 

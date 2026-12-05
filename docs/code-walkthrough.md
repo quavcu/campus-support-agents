@@ -1,6 +1,6 @@
 # Code review walkthrough (for presenting to the class)
 
-Order to show the files, about 1 to 2 minutes each. Split them: **A** presents 1 to 5, **B** presents 6 to 10.
+Order to show the files, about 1 to 2 minutes each. Split them: **A** presents 1 to 6, **B** presents 7 to 12.
 Each file has comments on almost every line, so you can read them aloud if you get stuck.
 
 | # | File | What to point at | One-sentence explanation |
@@ -15,6 +15,8 @@ Each file has comments on almost every line, so you can read them aloud if you g
 | 8 | `agents/common/cloud_auth.py` | `id_token_headers` and `GoogleIdTokenAuth` | "Gets a Google ID token for the target URL, caches it 50 minutes, and adds it as `Authorization: Bearer`." |
 | 9 | `agents/common/safe_mcp.py` | `class SafeMcpToolset` | "If a tool server is down, the agent gets stand-in tools that say 'system down', so it tells the student honestly (failure test 2)." |
 | 10 | `agents/common/observability.py` | `class HopLogMiddleware` | "Every service logs one line per message: protocol method, time, and bytes. That's where our measurement table comes from." |
+| 11 | `agents/common/safety.py` + `block_unsafe_requests` / `hide_private_data` in `agents/coordinator/agent.py` | `before_agent_callback=` and `after_model_callback=` | "Safety rules in plain Python: block money/grades/health actions before any AI runs, and replace IDs, emails and phones with [hidden]. Tests: `python3 -m pytest tests`." |
+| 12 | `agents/coordinator/agent.py` | `HelperAgent._progress` | "Turns A2A status updates into '⏳ working...' lines so the student sees progress live." |
 | bonus | `deploy/deploy.sh` step 5 | the `allow` lines | "This is the whole access-control list: who may call whom." |
 
 ## Python bits classmates may ask about (with JavaScript comparisons)
@@ -34,9 +36,9 @@ Each file has comments on almost every line, so you can read them aloud if you g
 - **"Where is A2A in the code?"** Coordinator side: `RemoteA2aAgent` in `agents/coordinator/agent.py`. Helper side: `to_a2a` in `agents/serve_a2a.py`. ADK writes the JSON-RPC for us.
 - **"Where is MCP?"** Server: `MCPServer` + `@mcp.tool()` in `mcp_servers/*/server.py`. Client: `McpToolset` in the advising and IT agents.
 - **"How does the Coordinator know a helper's URL?"** Environment variables (`ADVISING_A2A_URL`, ...) set by `deploy/deploy.sh`; then it reads the Agent Card at that URL.
-- **"Where's the safety rule?"** The Coordinator's `instruction` (money, grades, health) and the IT agent's instruction (never accept passwords). The MCP servers also never return other students' IDs.
+- **"Where's the safety rule?"** In code: `agents/common/safety.py`, hooked into the Coordinator with two callbacks (row 11). Backup layer: the agents' instructions. The MCP servers also never return other students' IDs.
 - **"What did AI write?"** Be honest: drafted with Claude, reviewed and run by us. Each of you should be able to explain every row of the table above.
 
 ## Practice
 
-Each person: explain all 10 rows out loud to the other, without notes, once before the presentation.
+Each person: explain all 12 rows out loud to the other, without notes, once before the presentation.

@@ -49,8 +49,10 @@ The Coordinator reads it before the first call so it knows where and how to send
 
 **Q: How does streaming work?**
 **The server keeps the HTTP connection open and sends pieces as they're ready (Server-Sent Events, SSE).**
-A helper sends "working" status updates, then the final answer. We hide the duplicate updates in
-`HelperAgent` (`agents/coordinator/agent.py`).
+Between agents, A2A streams task updates (submitted → working → done). `HelperAgent._progress`
+(`agents/coordinator/agent.py`) turns them into progress lines for the student, like
+"⏳ The IT help agent is using the tool create_ticket...". In our test they arrived at 4.0 s and
+6.2 s, and the answer at 8.3 s (`docs/results/stream-demo.txt`).
 
 **Q: How does the Coordinator choose a helper?**
 **Gemini reads each helper's name and description and calls a built-in `transfer_to_agent` tool.**
@@ -68,8 +70,18 @@ A helper sends "working" status updates, then the final answer. We hide the dupl
 Our code gets it in `agents/common/cloud_auth.py` and puts it in the `Authorization: Bearer ...` header.
 
 **Q: How do you stop private data leaving the system?**
-**Agents refuse money, grades, and health; IT never accepts passwords; MCP tools never return other students' IDs.**
-In our 20-question test the grade request was refused 4 of 4 times, without reaching any helper.
+**A safety checker in code (`agents/common/safety.py`) with two rules the AI can't skip.**
+Rule 1 runs before any model: an action word plus money/grades/health gets a fixed refusal in 0.1 s.
+Rule 2 replaces student IDs, emails, phones and SSN-like numbers with `[hidden]` in every answer.
+7 unit tests and 5 of 5 live tests passed. The agents' instructions are a second layer.
+
+**Q: Why do it in code if the instructions already say it?**
+**An AI model can make mistakes or be talked around; a Python `if` can't.** It's also faster and
+cheaper: a blocked request never calls Gemini.
+
+**Q: What is a callback?**
+**A function ADK calls at a fixed moment**, like "before the agent runs" (`before_agent_callback`)
+or "after the model answers" (`after_model_callback`). Like an event listener in JavaScript.
 
 ## Measurements and failures
 
@@ -82,4 +94,6 @@ In our 20-question test the grade request was refused 4 of 4 times, without reac
 
 - Fake in-memory data, reset on restart.
 - Library agent uses Python functions, not an MCP server (we have the required 2 MCP servers).
+- Safety rule 1 matches keywords, so unusual wording could slip past (the model's instructions are the backup).
+- The student ID still travels inside the system to Advising and IT help (they need it); it's hidden only in answers to the student.
 - The Coordinator hands off to one helper per turn; a two-part question may be answered one part at a time (check this in rehearsal).

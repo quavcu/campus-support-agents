@@ -32,12 +32,14 @@ flowchart LR
         LI["Library & events agent<br/>Cloud Run · sa-library"]:::agent
         CAL["Calendar MCP server<br/>Cloud Run · sa-calendar-mcp"]:::tool
         TIX["Tickets MCP server<br/>Cloud Run · sa-tickets-mcp"]:::tool
+        SAFE["Safety checker<br/>(Python rules inside Coordinator)"]:::google
         GEM["Gemini model<br/>Vertex AI (Agent Platform)"]:::google
         LOG["Cloud Logging + Trace"]:::google
     end
 
     U -->|"HTTP (local)"| P
     P -->|"HTTPS + ID token"| CO
+    CO ---|"checks every request + answer"| SAFE
     CO -->|"A2A over HTTPS"| AD
     CO -->|"A2A over HTTPS"| IT
     CO -->|"A2A over HTTPS"| LI
@@ -64,6 +66,7 @@ Key points to say out loud:
 | sa-library, sa-calendar-mcp, sa-tickets-mcp | nobody |
 
 - Only the 4 agents have the `aiplatform.user` role (may call Gemini). The MCP servers have no project roles.
+- **Safety checker** (`agents/common/safety.py`): blocks money/grades/health actions before any AI runs and hides IDs, emails and phones in answers.
 - Every arrow is **HTTPS (TLS)**: Cloud Run only serves `https://...run.app` addresses.
 
 ---
