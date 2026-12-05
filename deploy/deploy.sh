@@ -53,8 +53,10 @@ gcloud builds submit --tag "$IMAGE" .
 echo "== 3. One service account (robot identity) per service"
 # ---------------------------------------------------------------------------
 for name in coordinator advising it-help library calendar-mcp tickets-mcp; do
-  gcloud iam service-accounts describe "$(sa $name)" >/dev/null 2>&1 || \
+  if ! gcloud iam service-accounts describe "$(sa $name)" >/dev/null 2>&1; then
     gcloud iam service-accounts create "sa-$name" --display-name "Campus $name"
+    sleep 13  # Google allows only ~5 new service accounts per minute, so we pace ourselves.
+  fi
 done
 sleep 15  # New service accounts take a few seconds to be visible everywhere.
 
