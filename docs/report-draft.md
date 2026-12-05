@@ -130,7 +130,33 @@ instead of saying the system was down. That's why the fix matters.
 [[TBD: 3 to 5 sentences.]] Possible next steps: a Knowledge Base MCP server for the library,
 Pub/Sub for background jobs, a real database instead of in-memory data.
 
-## 9. Use of AI and sources
+## 9. Extra credit (writer: Quang)
+
+**REST vs MCP vs A2A.** We fetched the same open advising slots three ways
+(`scripts/compare_protocols.py`, 50 runs each; details in `docs/protocol-comparison.md`):
+
+| Way | Requests | Bytes received | Avg time |
+|---|---|---|---|
+| Plain REST `GET /api/slots` | 1 | 517 B | 2.1 ms |
+| One MCP `tools/call` | 1 | 1,406 B | 3.9 ms |
+| MCP as our agents really use it | 4 | 3,396 B | 10.2 ms |
+| A2A: ask the Advising agent (live) | 1, streamed | about 9,600 B | about 6.1 s |
+
+MCP is about 2.7× bigger than REST because it wraps the data in JSON-RPC and sends it twice
+(as text for the model and as structured data for programs). All three protocols take only
+milliseconds; the A2A time is Gemini thinking. **Rule of thumb:** REST when a person writes
+both sides, MCP when an AI agent must discover and call tools (`tools/list` describes them),
+A2A when one agent hands a whole job to another.
+
+**One message, header by header.** We captured an MCP call in plain text on one computer and
+explained each header (`POST /mcp`, `Content-Type`, `Accept: application/json, text/event-stream`,
+the JSON-RPC body). On Cloud Run the same call is encrypted with **TLS 1.3**
+(`TLS_AES_256_GCM_SHA384`), Google's `*.us-east4.run.app` certificate is verified, and the
+request carries `Authorization: Bearer <ID token>` (`docs/results/live-tls-capture.txt`).
+
+Not done: Pub/Sub for background tasks.
+
+## 10. Use of AI and sources
 
 - AI help: code and docs were drafted with Claude (Anthropic) and reviewed by the team. [[TBD: add other tools]]
 - Sources: A2A spec (a2a-protocol.org), MCP spec (modelcontextprotocol.io), Google ADK docs

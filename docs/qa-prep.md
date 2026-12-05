@@ -90,6 +90,20 @@ or "after the model answers" (`after_model_callback`). Like an event listener in
 **Q: What happens if a helper is slow?** **The Coordinator gives each helper 40 seconds in total, then tells the student to try again.** A normal timeout didn't work because a streaming helper keeps sending small updates, so it never goes silent (we saw one 84 s answer before the fix).
 **Q: Bad message?** **Both protocols check messages first and answer with a standard JSON-RPC error** (`-32700` parse error, `-32601` method not found; an unknown MCP tool returns "Unknown tool"). Nothing crashes.
 
+## Extra credit
+
+**Q: Why use MCP or A2A instead of a plain REST API?**
+**REST is smallest and fastest, but the caller must already know the URL and data format. MCP lets an AI agent discover tools by itself; A2A hands a whole job to another agent.**
+We measured the same slot lookup: REST 517 bytes in 2.1 ms, one MCP call 1,406 bytes in 3.9 ms,
+A2A about 9,600 bytes in about 6 s (mostly Gemini). The extra MCP bytes are JSON-RPC wrapping plus
+the data sent twice (text for the model, structured data for programs). Milliseconds don't matter
+next to seconds of Gemini time. See `docs/protocol-comparison.md`.
+
+**Q: What's in the headers of one MCP call?**
+**`POST /mcp`, `Content-Type: application/json`, `Accept: application/json, text/event-stream` (MCP needs both), and on Cloud Run `Authorization: Bearer <ID token>`.**
+The body is JSON-RPC (`method`, `params`, `id`). On Cloud Run it's all inside **TLS 1.3**, with
+Google's `*.us-east4.run.app` certificate checked by the client.
+
 ## Honest limits (good to admit if asked)
 
 - Fake in-memory data, reset on restart.
