@@ -86,7 +86,10 @@ echo "== 4. Deploy the services"
 # Shared options:
 #   --no-allow-unauthenticated : private. Callers need an ID token AND the Invoker role.
 #   --max-instances 1          : one copy only (our fake data lives in memory; also caps cost).
-COMMON=(--image "$IMAGE" --region "$REGION" --no-allow-unauthenticated --max-instances 1 --quiet)
+#   --cpu-boost                : extra CPU while a copy STARTS, so a "cold start" (first request
+#                                after being idle) finishes sooner. Costs only a few seconds of CPU.
+#   (For demo day, deploy/warm.sh keeps one copy always running, so there are no cold starts at all.)
+COMMON=(--image "$IMAGE" --region "$REGION" --no-allow-unauthenticated --max-instances 1 --cpu-boost --quiet)
 
 # MCP servers (tools).
 gcloud run deploy calendar-mcp "${COMMON[@]}" --service-account "$(sa calendar-mcp)" \

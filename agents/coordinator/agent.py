@@ -7,6 +7,12 @@ then hands the task over with A2A (agent-to-agent):
                            --A2A--> IT help   --MCP--> Tickets server
                            --A2A--> Library & events
 
+Two ways to use the helpers, and the AI model (Gemini) picks which one for each question:
+  1. TRANSFER (one helper): hand the whole conversation to that helper; its answer streams
+     straight to the student, with "working on it" progress lines.
+  2. ASK AS A TOOL (two or more helpers): call ask_advising / ask_it_help / ask_library like
+     tools (even at the same time), get each answer back, and combine them into one reply.
+
 Each helper runs as its own web server (see agents/serve_a2a.py).
 The Coordinator learns about each one by reading its Agent Card.
 
@@ -22,11 +28,13 @@ from a2a.utils.constants import AGENT_CARD_WELL_KNOWN_PATH  # "/.well-known/agen
 from google.adk.agents import Agent  # ADK's agent class: AI model + instructions + tools.
 from google.adk.events import Event  # One step of a conversation (a message, a tool call, ...).
 from google.adk.agents.remote_a2a_agent import RemoteA2aAgent  # A stand-in for an agent on another server.
+from google.adk.tools.agent_tool import AgentTool  # Wraps an agent so another agent can call it like a tool.
 from google.genai import types  # Gemini's message format: Content (a message) made of Parts (text pieces).
 
 from common.cloud_auth import GoogleIdTokenAuth  # Our helper: signs requests on Cloud Run (no-op locally).
 from common.observability import setup_tracing  # Our helper: sends traces to Cloud Trace (when turned on).
 from common.safety import REFUSAL, blocked_topic, log_safety, redact  # Our safety checker (rules in code).
+from common.model_settings import FAST_MODEL_SETTINGS  # Our helper: low "thinking" level = faster answers.
 
 setup_tracing("coordinator")  # Must run BEFORE the HTTP client below is created, so its calls are traced.
 log = logging.getLogger("coordinator")
@@ -106,8 +114,8 @@ class HelperAgent(RemoteA2aAgent):
             await events.aclose()  # Stop the A2A call (if it's still running) and free its connection.
 
     def _label(self) -> str:
-        """Readable name, like "it help"."""
-        return self.name.replace("_", " ")
+        """Readable name, like "it help" (for "it_help" or the tool version "ask_it_help")."""
+        return self.name.removeprefix("ask_").replace("_", " ")
 
     def _progress(self, ctx, text: str) -> Event:
         """A short "still working" message. partial=True: streamed to the chat page right away,
@@ -131,7 +139,7 @@ class HelperAgent(RemoteA2aAgent):
 
     def _friendly_text(self) -> types.Content:
         """A model message with our friendly error text."""
-        text = FRIENDLY_ERROR.format(name=self.name.replace("_", " "))
+        text = FRIENDLY_ERROR.format(name=self._label())
         return types.Content(role="model", parts=[types.Part(text=text)])
 
 
@@ -178,14 +186,19 @@ def hide_private_data(callback_context, llm_response):
 root_agent = Agent(
     name="coordinator",  # Short ID, shown in logs.
     model=os.environ.get("GEMINI_MODEL", "gemini-3.8-flash"),  # Which Gemini model thinks for it.
+    generate_content_config=FAST_MODEL_SETTINGS,  # Think less, answer faster (see common/model_settings.py).
     description="Front desk for campus student support questions.",
     # The instruction is the Coordinator's "job description".
     instruction=(
-        "You are the campus support coordinator. You route each question to ONE helper agent:\n"
+        "You are the campus support coordinator. You have 3 helper agents:\n"
         "- advising: advising appointments, open times, booking.\n"
         "- it_help: Wi-Fi, email, Canvas, printing, passwords, IT tickets.\n"
         "- library: books, library resources, campus events.\n"
-        "Transfer to the right helper. Don't answer those questions yourself.\n"
+        "If the question needs ONE helper, transfer to it. Don't answer those questions yourself.\n"
+        "If the question needs TWO OR MORE helpers (like \"book advising and show library events\"), "
+        "do NOT transfer. Call the ask_advising, ask_it_help and ask_library tools you need (you may "
+        "call them at the same time). Give each one a complete request with every detail it needs "
+        "(dates, slot IDs, student ID). Then combine their answers into one short reply.\n"
         "If the student asks you to CHANGE or ACT on money, grades, or health records, politely say "
         "campus support agents can't do that and suggest the right office. Do not transfer it.\n"
         "Booking advising to TALK about grades, money, or health is normal: transfer it to advising.\n"
@@ -199,5 +212,16 @@ root_agent = Agent(
         helper("advising", "Finds and books academic advising appointments.", ADVISING_URL),
         helper("it_help", "Campus IT: Wi-Fi, email, Canvas, printing, passwords, help-desk tickets.", IT_HELP_URL),
         helper("library", "Library book search and upcoming campus events.", LIBRARY_URL),
+    ],
+    # tools = the same 3 helpers, wrapped as tools, for questions that need more than one.
+    # AgentTool sends the request over A2A, waits for the helper's final answer, and returns it
+    # to the Coordinator's model, which then writes one combined reply.
+    tools=[
+        AgentTool(agent=helper("ask_advising", "Ask the advising agent: find and book advising appointments.",
+                               ADVISING_URL)),
+        AgentTool(agent=helper("ask_it_help", "Ask the IT agent: Wi-Fi, email, Canvas, printing, passwords, "
+                               "help-desk tickets.", IT_HELP_URL)),
+        AgentTool(agent=helper("ask_library", "Ask the library agent: book search and upcoming campus events.",
+                               LIBRARY_URL)),
     ],
 )

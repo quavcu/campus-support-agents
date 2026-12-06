@@ -12,6 +12,7 @@ from google.adk.tools.mcp_tool import StreamableHTTPConnectionParams  # "Reach t
 
 from common.cloud_auth import id_token_headers  # Our helper: signs requests on Cloud Run (no-op locally).
 from common.safe_mcp import SafeMcpToolset  # Our helper: McpToolset that reports a dead server clearly.
+from common.model_settings import FAST_MODEL_SETTINGS  # Our helper: low "thinking" level = faster answers.
 
 # Where the Calendar MCP server lives. Locally: our own computer, port 8001.
 CALENDAR_MCP_URL = os.environ.get("CALENDAR_MCP_URL", "http://127.0.0.1:8001/mcp")
@@ -28,6 +29,7 @@ calendar_tools = SafeMcpToolset(
 root_agent = Agent(
     name="advising",  # Short ID. The Coordinator uses this name to send work here.
     model=os.environ.get("GEMINI_MODEL", "gemini-3.8-flash"),  # Which Gemini model thinks for it.
+    generate_content_config=FAST_MODEL_SETTINGS,  # Think less, answer faster (see common/model_settings.py).
     # The description goes into this agent's Agent Card, so other agents know what it does.
     description="Finds open academic advising appointments and books them for students.",
     instruction=(
