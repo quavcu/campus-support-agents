@@ -1,0 +1,15 @@
+# Python libraries this project needs. Install them all with:
+#   pip install -r requirements.txt
+
+# Google's Agent Development Kit: builds and runs our AI agents.
+# The "[a2a]" part also installs the A2A library, so our agents can talk to each other.
+google-adk[a2a]==2.16.0
+
+# Official Model Context Protocol library: builds our tool servers (calendar, later tickets + KB).
+mcp==2.3.0
+
+# Tracing: send "spans" (timed steps) to Google Cloud Trace, and trace every HTTP call
+# between our services (httpx = outgoing calls, asgi = incoming requests).
+opentelemetry-exporter-gcp-trace==1.15.0
+opentelemetry-instrumentation-httpx==0.66b2
+opentelemetry-instrumentation-asgi==0.66b2

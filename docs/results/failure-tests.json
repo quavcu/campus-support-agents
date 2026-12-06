@@ -1,0 +1,32 @@
+{
+  "run": "2026-12-05, live Cloud Run (us-east4), scripts/failure_tests.py",
+  "1_slow_agent": {
+    "fault": "library: FAULT_DELAY_SECONDS=60, coordinator limit A2A_TIMEOUT_SECONDS=40",
+    "during": {"question": "What events are happening at the library this week?", "seconds": 45.3,
+               "answer": "Sorry, the library service isn't responding right now, so I couldn't finish this. Please try again in a minute. If it keeps happening, contact the campus help desk."},
+    "after_fix": {"question": "What events are happening at the library this week?", "seconds": 9.0,
+                  "answer": "The event happening at the library is: Finals Study Night, December 9, 2026 ..."}
+  },
+  "2_dead_tool": {
+    "fault": "tickets-mcp: FAULT_DOWN=1",
+    "during": {"question": "I'm student S1001. My Wi-Fi keeps dropping in my dorm. Please open a ticket.", "seconds": 10.1,
+               "answer": "Hi S1001! I tried to open a ticket for you, but our ticketing system is currently down, so the ticket couldn't be created. Campus Wi-Fi is currently reported as working normally, so please try submitting your request again later or reach out to the IT help desk directly. Sorry for the inconvenience!"},
+    "after_fix": {"question": "I'm student S1001. My Wi-Fi keeps dropping in my dorm. Please open a ticket.", "seconds": 6.8,
+                  "answer": "I've opened a ticket for you! Your ticket ID is **T003**. IT will follow up with you by email within one business day. Let me know if you need anything else!"},
+    "before_safe_mcp_fix": "Answer said a ticket wasn't needed (known Canvas outage) instead of saying the ticket system was down."
+  },
+  "3_bad_message": {
+    "sent": {
+      "a2a_not_json": {"to": "advising /", "body": "this is not json", "http_status": 200,
+                       "reply": "{\"error\":{\"code\":-32700,\"message\":\"Expecting value: line 1 column 1 (char 0)\"},\"id\":null,\"jsonrpc\":\"2.0\"}"},
+      "a2a_unknown_method": {"to": "advising /", "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"no/such/method\",\"params\":{}}", "http_status": 200,
+                             "reply": "{\"error\":{\"code\":-32601,\"message\":\"Method not found\"},\"id\":1,\"jsonrpc\":\"2.0\"}"},
+      "mcp_not_json": {"to": "calendar-mcp /mcp", "body": "{broken", "http_status": 400,
+                       "reply": "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32700,\"message\":\"Parse error: key must be a string at line 1 column 2\"}}"},
+      "mcp_unknown_tool": {"to": "calendar-mcp /mcp", "body": "tools/call delete_everything", "http_status": 200,
+                           "reply": "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"content\":[{\"text\":\"Unknown tool: delete_everything\",\"type\":\"text\"}],\"isError\":true}}"}
+    },
+    "after_fix": {"question": "What advising appointment times are open next week?", "seconds": 8.7,
+                  "answer": "Here are the open advising appointment slots available: Dr. Rivera 2026-12-08 at 10:00 ..."}
+  }
+}
