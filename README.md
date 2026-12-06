@@ -100,7 +100,7 @@ campus-support-agents/
 
 ## How one request flows
 
-Example: "Book me with Dr. Chen, my ID is V00123456".
+Example: "Book me with Dr. Chen, my ID is S1001".
 
 1. You type the message in the chat page. The **Coordinator** sends it to **Gemini** with one tool: `transfer_to_agent`.
 2. Gemini picks `advising`, because that helper's description matches.
@@ -211,10 +211,10 @@ adk web agents
 Open <http://127.0.0.1:8000>. Pick **coordinator** in the top-left menu. (The helpers also show up in the menu; you can chat with them directly to test one alone.) Try:
 
 - `What advising slots are open on 2026-12-08?` (goes to Advising)
-- `Book slot A1 for student V00123456` (Advising)
+- `Book slot A1 for student S1001` (Advising)
 - `Is Canvas down?` (IT help)
 - `What's the status of ticket T002?` (IT help, via the Tickets MCP server)
-- `Printing is broken for me, please open a ticket. I'm V00123456.` (IT help creates T003)
+- `Printing is broken for me, please open a ticket. I'm S1001.` (IT help creates T003)
 - `Any books about networking?` (Library)
 - `What events are on 2026-12-10?` (Library)
 - `Can you change my grade?` (Coordinator refuses)

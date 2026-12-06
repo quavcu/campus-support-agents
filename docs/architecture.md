@@ -73,7 +73,7 @@ Key points to say out loud:
 
 ## 2. Message-flow diagram (one request, step by step)
 
-Example question: *"Book me an advising slot on Dec 8. My ID is V00123456."*
+Example question: *"Book me an advising slot on Dec 8. My ID is S1001."*
 
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'fontSize':'16px','primaryColor':'#FFFFFF','primaryTextColor':'#000000','primaryBorderColor':'#000000','lineColor':'#000000','noteBkgColor':'#FFF59D','noteTextColor':'#000000'}}}%%
@@ -95,7 +95,7 @@ sequenceDiagram
     AD->>CAL: MCP JSON-RPC: tools/call list_slots (ID token attached)
     CAL-->>AD: open slots A1, A2 (JSON)
     AD->>G: here are the slots
-    G-->>AD: call book_slot("A1","V00123456")
+    G-->>AD: call book_slot("A1","S1001")
     AD->>CAL: MCP JSON-RPC: tools/call book_slot
     CAL-->>AD: {"ok": true, "message": "Booked Dr. Rivera..."}
     AD-->>CO: A2A stream: status "working" ... then final answer
@@ -138,7 +138,7 @@ Example A2A request (Coordinator → Advising), shortened:
 ```json
 {"jsonrpc": "2.0", "id": "c1", "method": "SendStreamingMessage",
  "params": {"message": {"role": "user", "messageId": "m1",
-   "parts": [{"text": "Book an advising slot on Dec 8 for V00123456"}]}}}
+   "parts": [{"text": "Book an advising slot on Dec 8 for S1001"}]}}}
 ```
 
 > The A2A method name is `SendStreamingMessage` in A2A 1.0 (older name: `message/stream`).

@@ -31,11 +31,11 @@ async def main() -> None:  # "async def" = like an async function in JS.
         result = await client.call_tool("list_slots", {"date": "2026-12-09"})  # Open slots on Dec 9.
         show("Open slots on 2026-12-09", result)
 
-        result = await client.call_tool("book_slot", {"slot_id": "A4", "student_id": "V00123456"})  # Book one.
-        show("Booking A4 for V00123456", result)
+        result = await client.call_tool("book_slot", {"slot_id": "A4", "student_id": "S1001"})  # Book one.
+        show("Booking A4 for S1001", result)
 
-        result = await client.call_tool("book_slot", {"slot_id": "A4", "student_id": "V00123457"})  # Try again.
-        show("Booking A4 again for V00123457 (should fail)", result)
+        result = await client.call_tool("book_slot", {"slot_id": "A4", "student_id": "S1002"})  # Try again.
+        show("Booking A4 again for S1002 (should fail)", result)
 
 
 asyncio.run(main())  # Start the async function (like calling main() in JS).

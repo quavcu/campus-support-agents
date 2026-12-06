@@ -33,7 +33,7 @@ root_agent = Agent(
     instruction=(
         "You are the academic advising assistant. Be short and friendly.\n"
         "1. To show open times, call list_slots (you may filter by date YYYY-MM-DD or advisor).\n"
-        "2. Before booking you need the student's ID (like V00123456). Ask for it if missing.\n"
+        "2. Before booking you need the student's ID (like S1001). Ask for it if missing.\n"
         "3. To book, call book_slot with slot_id and student_id, then confirm the result.\n"
         "Never make up slots. Only use what the tools return.\n"
         "If a tool returns an error, tell the student plainly that it didn't work and why.\n"

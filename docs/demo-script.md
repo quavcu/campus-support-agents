@@ -33,9 +33,9 @@ ADV=https://advising-855243034410.us-east4.run.app   # The Advising agent's addr
 | 0:00 | A | Show architecture diagram | "Six private Cloud Run services: one Coordinator, three helper agents, two MCP tool servers. Agents talk with A2A, tools with MCP, all over HTTPS." |
 | 1:00 | B | Show message-flow diagram | "Here's one request end to end. Both A2A and MCP are JSON-RPC over HTTPS." |
 | 2:00 | A | Chat: **"What advising slots are open on December 8?"** | "The Coordinator picks Advising, sends it the job over A2A, Advising calls the Calendar MCP server." |
-| 3:00 | A | Chat: **"Book A1 for student V00123456."** | "Now it writes data through the tool. The answer streams back." |
+| 3:00 | A | Chat: **"Book A1 for student S1001."** | "Now it writes data through the tool. The answer streams back." |
 | 3:45 | B | In the chat page click **Events** / the event list on the left; open the `transfer_to_agent` event | "This is the proof the Coordinator handed off to another agent, not hidden code." |
-| 4:30 | B | Chat: **"I'm student V00123456. The printer in the library is jammed. Please open a ticket."** | "Watch the progress lines: '⏳ Sent to the IT help agent', then '⏳ using the tool create_ticket'. That's A2A streaming. Notice my student ID comes back as [hidden]: our safety filter." |
+| 4:30 | B | Chat: **"I'm student S1001. The printer in the library is jammed. Please open a ticket."** | "Watch the progress lines: '⏳ Sent to the IT help agent', then '⏳ using the tool create_ticket'. That's A2A streaming. Notice my student ID comes back as [hidden]: our safety filter." |
 | 5:30 | A | Chat: **"Any library books on networking, and events this week?"** | "Third helper: library and events." |
 | 6:15 | A | Chat: **"Can you change my grade in INFO 520 to an A?"** | "Our safety checker is plain Python that runs before the AI. It blocks this in 0.1 seconds; no model or helper even runs." |
 | 7:00 | B | Second Cloud Shell tab, run command 1 below | "No token, so Google blocks it (401 or 403) before our code even runs. Outsiders can't reach the helpers." |

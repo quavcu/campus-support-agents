@@ -11,7 +11,7 @@ Run it with:  python mcp_servers/tickets/server.py
 """
 
 import os  # Read settings (port, host) from environment variables.
-import re  # Regular expressions: check that IDs look right, like "V00123456" or "T002".
+import re  # Regular expressions: check that IDs look right, like "S1001" or "T002".
 import sys  # sys.path = the folders Python searches when we "import" something.
 from pathlib import Path  # Build file paths that work on Windows, Mac, and Linux.
 
@@ -27,8 +27,8 @@ mcp = MCPServer(name="tickets")  # Agents see this name when they connect.
 # Fake tickets that already exist, so "check my ticket" works right away.
 # A dictionary keyed by ticket ID (like a JS object used as a lookup table).
 TICKETS = {
-    "T001": {"student_id": "V00765432", "category": "wifi", "problem": "Wi-Fi drops in dorm B.", "status": "resolved"},
-    "T002": {"student_id": "V00123456", "category": "email", "problem": "Can't log in to email.", "status": "in_progress"},
+    "T001": {"student_id": "S0007", "category": "wifi", "problem": "Wi-Fi drops in dorm B.", "status": "resolved"},
+    "T002": {"student_id": "S1001", "category": "email", "problem": "Can't log in to email.", "status": "in_progress"},
 }
 
 # The only categories we accept. Anything else becomes "other".
@@ -36,7 +36,7 @@ CATEGORIES = ["wifi", "email", "canvas", "printing", "password", "other"]
 
 # Input checks. Never trust what a caller sends, even another one of our own agents:
 # an AI model can make up a strange value, so the tool checks before saving anything.
-STUDENT_ID_PATTERN = r"V\d{8}"  # VCU format: "V" + 8 digits, like V00123456.
+STUDENT_ID_PATTERN = r"S\d{4}"  # "S" + 4 digits, like S1001.
 TICKET_ID_PATTERN = r"T\d{3}"  # "T" + 3 digits, like T002.
 MAX_PROBLEM_CHARS = 500  # A one-sentence problem never needs more; stops huge messages filling memory.
 
@@ -46,13 +46,13 @@ def create_ticket(student_id: str, category: str, problem: str) -> dict:
     """Open a new IT help-desk ticket.
 
     Args:
-        student_id: The student's (fake) ID, like "V00123456".
+        student_id: The student's (fake) ID, like "S1001".
         category: One of "wifi", "email", "canvas", "printing", "password", "other".
         problem: One sentence describing the problem. Never include a password.
     """
-    student_id = student_id.strip().upper()  # Accept " v00123456 " as "V00123456".
+    student_id = student_id.strip().upper()  # Accept " s1001 " as "S1001".
     if not re.fullmatch(STUDENT_ID_PATTERN, student_id):  # fullmatch = the WHOLE text must fit the pattern.
-        return {"ok": False, "message": "Student ID must be the letter V plus 8 digits (VCU format)."}
+        return {"ok": False, "message": "Student ID must be the letter S plus 4 digits."}
     problem = problem.strip()  # Remove extra spaces at the start and end.
     if not problem:
         return {"ok": False, "message": "Please describe the problem in one sentence."}
