@@ -11,7 +11,7 @@ Run it with:  python mcp_servers/tickets/server.py
 """
 
 import os  # Read settings (port, host) from environment variables.
-
+import re  # Regular expressions: check that IDs look right, like "S1001" or "T002".
 import sys  # sys.path = the folders Python searches when we "import" something.
 from pathlib import Path  # Build file paths that work on Windows, Mac, and Linux.
 
@@ -34,6 +34,12 @@ TICKETS = {
 # The only categories we accept. Anything else becomes "other".
 CATEGORIES = ["wifi", "email", "canvas", "printing", "password", "other"]
 
+# Input checks. Never trust what a caller sends, even another one of our own agents:
+# an AI model can make up a strange value, so the tool checks before saving anything.
+STUDENT_ID_PATTERN = r"S\d{4}"  # "S" + 4 digits, like S1001.
+TICKET_ID_PATTERN = r"T\d{3}"  # "T" + 3 digits, like T002.
+MAX_PROBLEM_CHARS = 500  # A one-sentence problem never needs more; stops huge messages filling memory.
+
 
 @mcp.tool()
 def create_ticket(student_id: str, category: str, problem: str) -> dict:
@@ -44,6 +50,14 @@ def create_ticket(student_id: str, category: str, problem: str) -> dict:
         category: One of "wifi", "email", "canvas", "printing", "password", "other".
         problem: One sentence describing the problem. Never include a password.
     """
+    student_id = student_id.strip().upper()  # Accept " s1001 " as "S1001".
+    if not re.fullmatch(STUDENT_ID_PATTERN, student_id):  # fullmatch = the WHOLE text must fit the pattern.
+        return {"ok": False, "message": "Student ID must look like S1001."}
+    problem = problem.strip()  # Remove extra spaces at the start and end.
+    if not problem:
+        return {"ok": False, "message": "Please describe the problem in one sentence."}
+    if len(problem) > MAX_PROBLEM_CHARS:
+        return {"ok": False, "message": f"Please keep the problem under {MAX_PROBLEM_CHARS} characters."}
     category = category.lower() if category.lower() in CATEGORIES else "other"  # Clean up the category.
     ticket_id = f"T{len(TICKETS) + 1:03d}"  # Next ID: T003, T004, ... (":03d" pads with zeros).
     TICKETS[ticket_id] = {  # Save the new ticket in memory.
@@ -52,7 +66,7 @@ def create_ticket(student_id: str, category: str, problem: str) -> dict:
         "problem": problem,
         "status": "open",  # Every new ticket starts as "open".
     }
-    return {"ticket_id": ticket_id, "status": "open", "message": "IT will email you within 1 business day."}
+    return {"ok": True, "ticket_id": ticket_id, "status": "open", "message": "IT will email you within 1 business day."}
 
 
 @mcp.tool()
@@ -62,11 +76,14 @@ def get_ticket_status(ticket_id: str) -> dict:
     Args:
         ticket_id: The ticket ID, like "T002".
     """
-    ticket = TICKETS.get(ticket_id.upper())  # .get() returns None if the ID isn't there.
+    ticket_id = ticket_id.strip().upper()  # Accept " t002 " as "T002".
+    if not re.fullmatch(TICKET_ID_PATTERN, ticket_id):
+        return {"ticket_id": ticket_id, "found": False, "message": "Ticket ID must look like T002."}
+    ticket = TICKETS.get(ticket_id)  # .get() returns None if the ID isn't there.
     if ticket is None:
         return {"ticket_id": ticket_id, "found": False, "message": "No ticket with that ID."}
     # Return everything except the student ID (other students shouldn't see it).
-    return {"ticket_id": ticket_id.upper(), "found": True, "category": ticket["category"],
+    return {"ticket_id": ticket_id, "found": True, "category": ticket["category"],
             "problem": ticket["problem"], "status": ticket["status"]}
 
 

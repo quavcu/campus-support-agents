@@ -13,6 +13,7 @@ Run it with:  python mcp_servers/calendar/server.py
 """
 
 import os  # Read settings (like the port number) from environment variables.
+import re  # Regular expressions: check that a student ID looks like "S1001".
 
 import sys  # sys.path = the folders Python searches when we "import" something.
 from pathlib import Path  # Build file paths that work on Windows, Mac, and Linux.
@@ -83,8 +84,12 @@ def book_slot(slot_id: str, student_id: str) -> dict:
         slot_id: The slot to book, like "A1" (get it from list_slots).
         student_id: The student's (fake) ID, like "S1001".
     """
+    # Input check: never trust what a caller sends (an AI model can make up a strange value).
+    student_id = student_id.strip().upper()  # Accept " s1001 " as "S1001".
+    if not re.fullmatch(r"S\d{4}", student_id):  # fullmatch = the WHOLE text must be "S" + 4 digits.
+        return {"ok": False, "message": "Student ID must look like S1001."}
     for slot in SLOTS:  # Find the slot with this ID.
-        if slot["slot_id"] == slot_id.upper():  # Accept "a1" or "A1".
+        if slot["slot_id"] == slot_id.strip().upper():  # Accept "a1" or "A1".
             if slot["booked_by"] is not None:  # Already taken -> refuse politely.
                 return {"ok": False, "message": f"Slot {slot_id} is already booked."}
             slot["booked_by"] = student_id  # Save the booking in memory.
