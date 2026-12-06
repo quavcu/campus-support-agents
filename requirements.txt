@@ -13,3 +13,6 @@ mcp==2.3.0
 opentelemetry-exporter-gcp-trace==1.15.0
 opentelemetry-instrumentation-httpx==0.66b2
 opentelemetry-instrumentation-asgi==0.66b2
+
+# Firestore (Google's cloud database): the library agent reads the book catalog from it on Cloud Run.
+google-cloud-firestore==2.34.2

@@ -7,7 +7,7 @@ What it does:
   - Talks over "streamable HTTP", which means agents reach it with normal
     web requests at http://127.0.0.1:8001/mcp (later: an HTTPS URL on Cloud Run).
 
-All data is FAKE and lives only in memory. Restarting the server resets it.
+All data is FAKE. On Cloud Run it lives in Firestore (survives restarts); on a laptop, in memory.
 
 Run it with:  python mcp_servers/calendar/server.py
 """
@@ -24,6 +24,8 @@ from mcp.server.mcpserver import MCPServer  # The official MCP library's server 
 # Let this file import our shared helpers in agents/common (two folders up, then "agents").
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "agents"))
 from common.observability import instrument_app, setup_tracing  # noqa: E402  Traces, hop logs, fault switches.
+from common import fake_data  # noqa: E402  The fake starter data.
+from common.datastore import Table  # noqa: E402  Firestore-or-memory storage.
 
 # ---------------------------------------------------------------------------
 # 1. Create the server
@@ -36,33 +38,10 @@ mcp = MCPServer(name="calendar")
 # 2. Fake data (no real students, no real advisors)
 # ---------------------------------------------------------------------------
 
-# A list of appointment "slots". Each slot is a dictionary (like a JS object).
-# "booked_by" is None when the slot is free, or a fake student ID when taken.
-SLOTS = [
-    {"slot_id": "A1", "advisor": "Dr. Rivera", "date": "2026-12-08", "time": "10:00", "booked_by": None},
-    {"slot_id": "A2", "advisor": "Dr. Rivera", "date": "2026-12-08", "time": "14:00", "booked_by": None},
-    {"slot_id": "A3", "advisor": "Dr. Chen",   "date": "2026-12-09", "time": "09:30", "booked_by": "S0007"},
-    {"slot_id": "A4", "advisor": "Dr. Chen",   "date": "2026-12-09", "time": "11:00", "booked_by": None},
-    {"slot_id": "A5", "advisor": "Dr. Patel",  "date": "2026-12-10", "time": "13:00", "booked_by": None},
-    {"slot_id": "A6", "advisor": "Dr. Patel",  "date": "2026-12-10", "time": "15:30", "booked_by": None},
-    # More slots for the next two weeks, so the demo has choices (and some are already taken).
-    {"slot_id": "A7",  "advisor": "Dr. Okafor", "date": "2026-12-08", "time": "09:00", "booked_by": "S1004"},
-    {"slot_id": "A8",  "advisor": "Dr. Okafor", "date": "2026-12-08", "time": "11:30", "booked_by": None},
-    {"slot_id": "A9",  "advisor": "Dr. Rivera", "date": "2026-12-09", "time": "15:00", "booked_by": None},
-    {"slot_id": "A10", "advisor": "Dr. Nguyen", "date": "2026-12-09", "time": "16:00", "booked_by": None},
-    {"slot_id": "A11", "advisor": "Dr. Chen",   "date": "2026-12-10", "time": "10:30", "booked_by": "S1012"},
-    {"slot_id": "A12", "advisor": "Dr. Nguyen", "date": "2026-12-11", "time": "09:00", "booked_by": None},
-    {"slot_id": "A13", "advisor": "Dr. Okafor", "date": "2026-12-11", "time": "13:30", "booked_by": None},
-    {"slot_id": "A14", "advisor": "Dr. Patel",  "date": "2026-12-11", "time": "15:00", "booked_by": "S1020"},
-    {"slot_id": "A15", "advisor": "Dr. Rivera", "date": "2026-12-14", "time": "10:00", "booked_by": None},
-    {"slot_id": "A16", "advisor": "Dr. Chen",   "date": "2026-12-14", "time": "14:30", "booked_by": None},
-    {"slot_id": "A17", "advisor": "Dr. Nguyen", "date": "2026-12-15", "time": "11:00", "booked_by": "S1007"},
-    {"slot_id": "A18", "advisor": "Dr. Patel",  "date": "2026-12-15", "time": "13:00", "booked_by": None},
-    {"slot_id": "A19", "advisor": "Dr. Okafor", "date": "2026-12-16", "time": "09:30", "booked_by": None},
-    {"slot_id": "A20", "advisor": "Dr. Chen",   "date": "2026-12-16", "time": "16:00", "booked_by": None},
-    {"slot_id": "A21", "advisor": "Dr. Rivera", "date": "2026-12-17", "time": "12:00", "booked_by": None},
-    {"slot_id": "A22", "advisor": "Dr. Nguyen", "date": "2026-12-18", "time": "10:00", "booked_by": None},
-]
+# The slots table: Firestore collection "slots" on Cloud Run, or memory on a laptop.
+# Starter data (all fake) is in agents/common/fake_data.py. See common/datastore.py for how storage works.
+SLOTS = Table("slots", fake_data.SLOTS)
+STUDENTS = Table("students", fake_data.STUDENTS)  # Used only to check that a student ID exists.
 
 # ---------------------------------------------------------------------------
 # 3. Tools
@@ -81,7 +60,7 @@ def list_slots(date: str = "", advisor: str = "") -> list[dict]:
         advisor: Optional advisor name, like "Dr. Chen". Empty means any advisor.
     """
     open_slots = []  # Start with an empty result list.
-    for slot in SLOTS:  # Look at every slot one by one.
+    for slot_id, slot in SLOTS.all().items():  # Look at every slot one by one.
         if slot["booked_by"] is not None:  # Skip slots someone already booked.
             continue
         if date and slot["date"] != date:  # If a date was given, it must match.
@@ -89,7 +68,9 @@ def list_slots(date: str = "", advisor: str = "") -> list[dict]:
         if advisor and advisor.lower() not in slot["advisor"].lower():  # Same for advisor (case-insensitive).
             continue
         # Copy only the public fields. We never show who booked a slot.
-        open_slots.append({k: slot[k] for k in ("slot_id", "advisor", "date", "time")})
+        open_slots.append({"slot_id": slot_id, "advisor": slot["advisor"], "date": slot["date"], "time": slot["time"]})
+    # Sort by date, then time, so answers are in the same order every time (Firestore order can vary).
+    open_slots.sort(key=lambda slot: (slot["date"], slot["time"]))
     return open_slots  # The MCP library turns this list into JSON for the agent.
 
 
@@ -105,18 +86,17 @@ def book_slot(slot_id: str, student_id: str) -> dict:
     student_id = student_id.strip().upper()  # Accept " s1001 " as "S1001".
     if not re.fullmatch(r"S\d{4}", student_id):  # fullmatch = the WHOLE text must be "S" + 4 digits.
         return {"ok": False, "message": "Student ID must be the letter S plus 4 digits."}
-    for slot in SLOTS:  # Find the slot with this ID.
-        if slot["slot_id"] == slot_id.strip().upper():  # Accept "a1" or "A1".
-            if slot["booked_by"] is not None:  # Already taken -> refuse politely.
-                return {"ok": False, "message": f"Slot {slot_id} is already booked."}
-            slot["booked_by"] = student_id  # Save the booking in memory.
-            return {
-                "ok": True,
-                "message": f"Booked {slot['advisor']} on {slot['date']} at {slot['time']}.",
-                "slot_id": slot["slot_id"],
-            }
-    # We looped through everything and found no match.
-    return {"ok": False, "message": f"No slot with ID {slot_id} exists."}
+    if STUDENTS.get(student_id) is None:  # The ID looks right, but is it a real (fake) student?
+        return {"ok": False, "message": "No student with that ID."}
+    slot_id = slot_id.strip().upper()  # Accept "a1" or "A1".
+    # claim = book it ONLY if still free, as one step (so two students can't get the same slot).
+    result = SLOTS.claim(slot_id, "booked_by", student_id)
+    if result == "missing":
+        return {"ok": False, "message": f"No slot with ID {slot_id} exists."}
+    if result == "taken":  # Already taken -> refuse politely.
+        return {"ok": False, "message": f"Slot {slot_id} is already booked."}
+    slot = SLOTS.get(slot_id)  # Read it back for the confirmation message.
+    return {"ok": True, "message": f"Booked {slot['advisor']} on {slot['date']} at {slot['time']}.", "slot_id": slot_id}
 
 
 # ---------------------------------------------------------------------------

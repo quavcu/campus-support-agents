@@ -26,7 +26,15 @@ So Gemini calls use our service accounts and our budget caps ($10), not a person
 **Simpler: build once, then each service runs it with a different start command** (see `deploy/deploy.sh`).
 
 **Q: Why `max-instances 1`?**
-**Our fake data lives in memory. Two copies would each have different data.** A real system would use a database.
+**It caps cost, and our ticket numbering ("highest number + 1") assumes one copy.** Data itself is in
+Firestore, so more copies would share it; a bigger system would make ticket IDs with a Firestore transaction or counter.
+
+**Q: Where is the data stored, and why Firestore?**
+**In Firestore, Google's serverless document database: collections `students`, `slots`, `tickets`, `books`, `events`.**
+Why: no server to run (fits Cloud Run), free tier covers us, data survives restarts, and each service signs in with
+its own service account (no passwords). Only calendar-mcp, tickets-mcp and library have the `datastore.user` role.
+Booking uses a **transaction** (check "still free?" and book in one step), so two students can't get the same slot.
+On a laptop and in tests, the same code uses memory instead (`DATA_SOURCE` not set).
 
 ## How does data move through the system?
 
@@ -106,7 +114,8 @@ Google's `*.us-east4.run.app` certificate checked by the client.
 
 ## Honest limits (good to admit if asked)
 
-- Fake in-memory data, reset on restart.
+- Data is fake. Every deploy re-seeds the starter records (e.g. booked demo slots become free again).
+- `datastore.user` is project-wide: IAM can't limit a service to one Firestore collection.
 - Library agent uses Python functions, not an MCP server (we have the required 2 MCP servers).
 - Safety rule 1 matches keywords, so unusual wording could slip past (the model's instructions are the backup).
 - The student ID still travels inside the system to Advising and IT help (they need it); it's hidden only in answers to the student.

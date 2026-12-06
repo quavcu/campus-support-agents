@@ -9,6 +9,7 @@
 #   calendar-mcp  tickets-mcp            <- MCP tool servers (private)
 #   advising  it-help  library           <- helper agents, A2A (private)
 #   coordinator                          <- front desk + chat page (private; you open it with a proxy)
+# Plus one Firestore database holding all the fake data (students, slots, tickets, books, events).
 
 set -euo pipefail  # Stop at the first error, and treat unset variables as errors.
 
@@ -39,13 +40,15 @@ GEMINI_ENV="GOOGLE_GENAI_USE_ENTERPRISE=1,GOOGLE_CLOUD_PROJECT=$PROJECT_ID,GOOGL
 # OTEL_TRACES_SAMPLER=always_on: keep EVERY trace. (Cloud Run marks many incoming requests
 # "not sampled", and by default OpenTelemetry obeys that and drops their spans.)
 OBS_ENV="TRACE_TO_CLOUD=1,LOG_MESSAGES=1,OTEL_TRACES_SAMPLER=always_on"
+# Services that keep data read/write Firestore instead of memory (see agents/common/datastore.py).
+DATA_ENV="DATA_SOURCE=firestore"
 
 # ---------------------------------------------------------------------------
 echo "== 1. Turn on the Google Cloud services we use"
 # ---------------------------------------------------------------------------
 gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
   aiplatform.googleapis.com iam.googleapis.com cloudbuild.googleapis.com \
-  cloudtrace.googleapis.com logging.googleapis.com
+  cloudtrace.googleapis.com logging.googleapis.com firestore.googleapis.com
 
 # ---------------------------------------------------------------------------
 echo "== 2. Build the container image and upload it"
@@ -69,7 +72,7 @@ for name in coordinator advising it-help library calendar-mcp tickets-mcp; do
 done
 sleep 15  # New service accounts take a few seconds to be visible everywhere.
 
-# Only the 4 agents may call Gemini. The MCP servers get no project roles at all.
+# Only the 4 agents may call Gemini. The MCP servers can't.
 for name in coordinator advising it-help library; do
   gcloud projects add-iam-policy-binding "$PROJECT_ID" --quiet --condition=None \
     --member "serviceAccount:$(sa $name)" --role roles/aiplatform.user >/dev/null
@@ -80,12 +83,32 @@ for name in coordinator advising it-help library calendar-mcp tickets-mcp; do
     --member "serviceAccount:$(sa $name)" --role roles/cloudtrace.agent >/dev/null
 done
 
+# Only the 3 services that keep data may use Firestore. "datastore.user" = read and write records,
+# but NOT create/delete databases or change settings (that needs an admin role).
+# The Coordinator, Advising and IT help agents never touch the database directly: they go through tools.
+for name in calendar-mcp tickets-mcp library; do
+  gcloud projects add-iam-policy-binding "$PROJECT_ID" --quiet --condition=None \
+    --member "serviceAccount:$(sa $name)" --role roles/datastore.user >/dev/null
+done
+
+# ---------------------------------------------------------------------------
+echo "== 3b. Firestore database for all our fake data"
+# ---------------------------------------------------------------------------
+# Create the "(default)" database in Native mode, in our region, only if it doesn't exist yet.
+# Small use like ours stays inside Firestore's free daily quota.
+gcloud firestore databases describe --database="(default)" >/dev/null 2>&1 || \
+  gcloud firestore databases create --database="(default)" --location="$REGION" --type=firestore-native
+# Copy the fake starter data into it (uses YOUR Cloud Shell login, not a service account).
+# This also resets starter records, like booked slots, to how they are in fake_data.py.
+pip install --user --quiet google-cloud-firestore==2.34.2
+GOOGLE_CLOUD_PROJECT="$PROJECT_ID" python3 scripts/seed_data.py
+
 # ---------------------------------------------------------------------------
 echo "== 4. Deploy the services"
 # ---------------------------------------------------------------------------
 # Shared options:
 #   --no-allow-unauthenticated : private. Callers need an ID token AND the Invoker role.
-#   --max-instances 1          : one copy only (our fake data lives in memory; also caps cost).
+#   --max-instances 1          : one copy only (caps cost; ticket numbering assumes one copy).
 #   --cpu-boost                : extra CPU while a copy STARTS, so a "cold start" (first request
 #                                after being idle) finishes sooner. Costs only a few seconds of CPU.
 #   (For demo day, deploy/warm.sh keeps one copy always running, so there are no cold starts at all.)
@@ -93,9 +116,9 @@ COMMON=(--image "$IMAGE" --region "$REGION" --no-allow-unauthenticated --max-ins
 
 # MCP servers (tools).
 gcloud run deploy calendar-mcp "${COMMON[@]}" --service-account "$(sa calendar-mcp)" \
-  --command python --args mcp_servers/calendar/server.py --set-env-vars "$OBS_ENV,GOOGLE_CLOUD_PROJECT=$PROJECT_ID"
+  --command python --args mcp_servers/calendar/server.py --set-env-vars "$OBS_ENV,GOOGLE_CLOUD_PROJECT=$PROJECT_ID,$DATA_ENV"
 gcloud run deploy tickets-mcp "${COMMON[@]}" --service-account "$(sa tickets-mcp)" \
-  --command python --args mcp_servers/tickets/server.py --set-env-vars "$OBS_ENV,GOOGLE_CLOUD_PROJECT=$PROJECT_ID"
+  --command python --args mcp_servers/tickets/server.py --set-env-vars "$OBS_ENV,GOOGLE_CLOUD_PROJECT=$PROJECT_ID,$DATA_ENV"
 
 # Helper agents (A2A). PUBLIC_URL goes into each Agent Card so the Coordinator knows where to call.
 gcloud run deploy advising "${COMMON[@]}" --service-account "$(sa advising)" \
@@ -106,7 +129,7 @@ gcloud run deploy it-help "${COMMON[@]}" --service-account "$(sa it-help)" \
   --set-env-vars "$GEMINI_ENV,$OBS_ENV,PUBLIC_URL=$(url it-help),TICKETS_MCP_URL=$(url tickets-mcp)/mcp"
 gcloud run deploy library "${COMMON[@]}" --service-account "$(sa library)" \
   --command python --args agents/serve_a2a.py,library \
-  --set-env-vars "$GEMINI_ENV,$OBS_ENV,PUBLIC_URL=$(url library)"
+  --set-env-vars "$GEMINI_ENV,$OBS_ENV,PUBLIC_URL=$(url library),$DATA_ENV"
 
 # Coordinator (uses the image's default command: the ADK chat page).
 gcloud run deploy coordinator "${COMMON[@]}" --service-account "$(sa coordinator)" \

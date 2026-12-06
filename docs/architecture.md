@@ -35,6 +35,7 @@ flowchart LR
         SAFE["Safety checker<br/>(Python rules inside Coordinator)"]:::google
         GEM["Gemini model<br/>Vertex AI (Agent Platform)"]:::google
         LOG["Cloud Logging + Trace"]:::google
+        DB[("Firestore database<br/>students · slots · tickets<br/>books · events")]:::google
     end
 
     U -->|"HTTP (local)"| P
@@ -45,6 +46,9 @@ flowchart LR
     CO -->|"A2A over HTTPS"| LI
     AD -->|"MCP over HTTPS"| CAL
     IT -->|"MCP over HTTPS"| TIX
+    CAL -->|"gRPC over TLS"| DB
+    TIX -->|"gRPC over TLS"| DB
+    LI -->|"gRPC over TLS"| DB
     CO -.->|"HTTPS"| GEM
     AD -.-> GEM
     IT -.-> GEM
@@ -66,7 +70,13 @@ Key points to say out loud:
 | sa-library, sa-calendar-mcp, sa-tickets-mcp | nobody |
 
 - **Two ways to use helpers, chosen by Gemini:** *transfer* (one helper answers directly) for one-topic questions, or *ask as a tool* (`AgentTool`) for questions that need several helpers, whose answers the Coordinator combines.
-- Only the 4 agents have the `aiplatform.user` role (may call Gemini). The MCP servers have no project roles.
+- Only the 4 agents have the `aiplatform.user` role (may call Gemini).
+- **Data lives in Firestore** (Google's cloud document database, Native mode, us-east4). Only the 3 services
+  that keep data, **calendar-mcp, tickets-mcp and library**, have the `datastore.user` role (read/write
+  records, not manage the database). The Coordinator, Advising and IT help agents never touch the database:
+  they reach data only through tools. Storage code: `agents/common/datastore.py`. Fake starter data:
+  `agents/common/fake_data.py`, copied in by `scripts/seed_data.py` on each deploy.
+- Because data is in a database, **a booking or ticket survives a restart**, and all copies of a service see the same data.
 - **Safety checker** (`agents/common/safety.py`): blocks money/grades/health actions before any AI runs and hides IDs, emails and phones in answers.
 - Every arrow is **HTTPS (TLS)**: Cloud Run only serves `https://...run.app` addresses.
 
