@@ -16,7 +16,7 @@ import time  # Stamp the restart.
 
 from google.cloud import firestore  # Read the database directly, to double-check.
 
-from live_test import ask, new_chat  # Reuse the chat helpers from the main live test.
+from live_test import TIMED_OUT, ask, new_chat  # Reuse the chat helpers from the main live test.
 
 db = firestore.Client(project=os.environ.get("GOOGLE_CLOUD_PROJECT", "campus-support-agents"))
 
@@ -60,7 +60,7 @@ checks = {
     "A2 booked in Firestore": a2.get("booked_by") == "S1001",
     "A2 no longer listed as open": "A2" not in slots["answer"] and "A1" in slots["answer"],
     "ticket saved in Firestore": bool(saved_ticket),
-    "ticket found after restart": bool(ticket_id) and "no ticket" not in status["answer"].lower(),
+    "ticket found after restart": bool(ticket_id) and ticket_id in status["answer"] and TIMED_OUT not in status["answer"],
     "books found": "Networking" in books["answer"],
 }
 for name, ok in checks.items():
