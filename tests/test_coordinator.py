@@ -34,3 +34,10 @@ def test_instruction_tells_the_model_when_to_use_each_way():
 def test_tool_helpers_use_the_same_readable_name():
     tool_helper = next(t.agent for t in root_agent.tools if t.name == "ask_it_help")
     assert tool_helper._label() == "it help"  # Friendly error says "the it help service", not "ask it help".
+
+
+def test_gemini_calls_have_time_limit_and_one_retry():
+    from common.model_settings import FAST_MODEL_SETTINGS
+    http = FAST_MODEL_SETTINGS.http_options
+    assert http.timeout == 20_000  # 20 seconds, in milliseconds.
+    assert http.retry_options.attempts == 2  # One normal try + one retry.
