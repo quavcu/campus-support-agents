@@ -1,0 +1,26 @@
+# GitHub Actions: GitHub runs these steps on its own computer every time we push code
+# or open a pull request. If every step passes, the PR gets a green check mark.
+name: Tests
+
+on:
+  push:            # Every push, on any branch.
+  pull_request:    # Every pull request.
+
+permissions:
+  contents: read   # This job only needs to READ our code (least access, like our Cloud Run setup).
+
+jobs:
+  test:
+    runs-on: ubuntu-latest   # A fresh Linux machine for each run.
+    steps:
+      - uses: actions/checkout@v5          # 1. Download our code.
+      - uses: actions/setup-python@v6      # 2. Install Python 3.13 (same as our Dockerfile).
+        with:
+          python-version: "3.13"
+          cache: pip                       #    Reuse downloaded libraries between runs (faster).
+      - name: Install libraries            # 3. Same libraries as Cloud Run, plus our test tools.
+        run: pip install -r requirements.txt pytest==9.2.0 ruff==0.17.6
+      - name: Lint (find mistakes and messy code)
+        run: ruff check .
+      - name: Run tests (safety checker + tool input checks; no AI, no network)
+        run: python -m pytest -v
