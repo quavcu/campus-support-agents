@@ -87,7 +87,7 @@ def book_slot(slot_id: str, student_id: str) -> dict:
     # Input check: never trust what a caller sends (an AI model can make up a strange value).
     student_id = student_id.strip().upper()  # Accept " s1001 " as "S1001".
     if not re.fullmatch(r"S\d{4}", student_id):  # fullmatch = the WHOLE text must be "S" + 4 digits.
-        return {"ok": False, "message": "Student ID must look like S1001."}
+        return {"ok": False, "message": "Student ID must be the letter S plus 4 digits."}
     for slot in SLOTS:  # Find the slot with this ID.
         if slot["slot_id"] == slot_id.strip().upper():  # Accept "a1" or "A1".
             if slot["booked_by"] is not None:  # Already taken -> refuse politely.

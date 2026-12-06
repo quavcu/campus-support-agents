@@ -52,7 +52,7 @@ def create_ticket(student_id: str, category: str, problem: str) -> dict:
     """
     student_id = student_id.strip().upper()  # Accept " s1001 " as "S1001".
     if not re.fullmatch(STUDENT_ID_PATTERN, student_id):  # fullmatch = the WHOLE text must fit the pattern.
-        return {"ok": False, "message": "Student ID must look like S1001."}
+        return {"ok": False, "message": "Student ID must be the letter S plus 4 digits."}
     problem = problem.strip()  # Remove extra spaces at the start and end.
     if not problem:
         return {"ok": False, "message": "Please describe the problem in one sentence."}
@@ -78,7 +78,7 @@ def get_ticket_status(ticket_id: str) -> dict:
     """
     ticket_id = ticket_id.strip().upper()  # Accept " t002 " as "T002".
     if not re.fullmatch(TICKET_ID_PATTERN, ticket_id):
-        return {"ticket_id": ticket_id, "found": False, "message": "Ticket ID must look like T002."}
+        return {"ticket_id": ticket_id, "found": False, "message": "Ticket ID must be the letter T plus 3 digits."}
     ticket = TICKETS.get(ticket_id)  # .get() returns None if the ID isn't there.
     if ticket is None:
         return {"ticket_id": ticket_id, "found": False, "message": "No ticket with that ID."}
