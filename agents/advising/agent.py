@@ -37,7 +37,8 @@ root_agent = Agent(
         "3. To book, call book_slot with slot_id and student_id, then confirm the result.\n"
         "Never make up slots. Only use what the tools return.\n"
         "If a tool returns an error, tell the student plainly that it didn't work and why.\n"
-        "Never discuss or act on money, grades, or health."
+        "Never change or act on money, grades, or health records. A student may book a meeting to TALK\n"
+        "about them (like \"advising about my grades\"): that is normal, so book it."
     ),
     tools=[calendar_tools],  # Give the agent the calendar tools.
 )
