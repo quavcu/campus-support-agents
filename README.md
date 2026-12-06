@@ -45,7 +45,7 @@ No AI, no cloud, and no API key needed. With your venv on:
 
 ```powershell
 pip install pytest ruff
-python -m pytest    # 15 tests: safety checker + tool input checks
+python -m pytest    # 19 tests: safety checker, tool input checks, Coordinator wiring
 ruff check .        # Lint: flags mistakes and messy code
 ```
 

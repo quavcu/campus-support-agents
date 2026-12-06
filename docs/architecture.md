@@ -65,6 +65,7 @@ Key points to say out loud:
 | sa-it-help | tickets-mcp |
 | sa-library, sa-calendar-mcp, sa-tickets-mcp | nobody |
 
+- **Two ways to use helpers, chosen by Gemini:** *transfer* (one helper answers directly) for one-topic questions, or *ask as a tool* (`AgentTool`) for questions that need several helpers, whose answers the Coordinator combines.
 - Only the 4 agents have the `aiplatform.user` role (may call Gemini). The MCP servers have no project roles.
 - **Safety checker** (`agents/common/safety.py`): blocks money/grades/health actions before any AI runs and hides IDs, emails and phones in answers.
 - Every arrow is **HTTPS (TLS)**: Cloud Run only serves `https://...run.app` addresses.

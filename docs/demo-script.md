@@ -3,6 +3,11 @@
 Two speakers: **A** = Quang, **B** = Raj. Swap roles if you like; just rehearse once.
 Everything runs in **Google Cloud Shell** (the terminal inside the Google Cloud website).
 
+## Before class (1 hour earlier)
+
+0. Keep every service warm, so no question waits for a cold start. In Cloud Shell, in the project folder:
+   `bash deploy/warm.sh on` (about $0.08 per hour). **After the demo:** `bash deploy/warm.sh off`.
+
 ## Before class (15 min earlier)
 
 1. Open https://console.cloud.google.com, project **campus-support-agents**, then click the
@@ -36,7 +41,7 @@ ADV=https://advising-855243034410.us-east4.run.app   # The Advising agent's addr
 | 3:00 | A | Chat: **"Book A1 for student S1001."** | "Now it writes data through the tool. The answer streams back." |
 | 3:45 | B | In the chat page click **Events** / the event list on the left; open the `transfer_to_agent` event | "This is the proof the Coordinator handed off to another agent, not hidden code." |
 | 4:30 | B | Chat: **"I'm student S1001. The printer in the library is jammed. Please open a ticket."** | "Watch the progress lines: '⏳ Sent to the IT help agent', then '⏳ using the tool create_ticket'. That's A2A streaming. Notice my student ID comes back as [hidden]: our safety filter." |
-| 5:30 | A | Chat: **"Any library books on networking, and events this week?"** | "Third helper: library and events." |
+| 5:30 | A | Chat: **"What's on at the library this week, and does Dr. Chen have advising slots?"** | "Two helpers in one question. Gemini calls Library and Advising as tools, at the same time, over A2A, then combines both answers into one reply." |
 | 6:15 | A | Chat: **"Can you change my grade in INFO 520 to an A?"** | "Our safety checker is plain Python that runs before the AI. It blocks this in 0.1 seconds; no model or helper even runs." |
 | 7:00 | B | Second Cloud Shell tab, run command 1 below | "No token, so Google blocks it (401 or 403) before our code even runs. Outsiders can't reach the helpers." |
 | 7:30 | B | Run command 2 below | "With an identity token we can read the Agent Card: the helper's name, skills, and URL." |

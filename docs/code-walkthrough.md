@@ -10,7 +10,7 @@ Each file has comments on almost every line, so you can read them aloud if you g
 | 3 | `agents/advising/agent.py` | `McpToolset(...)` and `header_provider=` | "This connects the agent to the Calendar server's tools and attaches our ID token to every call." |
 | 4 | same file | `Agent(name=..., model=..., instruction=..., tools=[...])` | "An agent is just a model, instructions, and tools." |
 | 5 | `agents/serve_a2a.py` | `to_a2a(root_agent, ...)` | "This wraps a helper agent in an A2A web server: it publishes the Agent Card and accepts jobs." |
-| 6 | `agents/coordinator/agent.py` | `helper(...)` and `sub_agents=[...]` | "Each helper is a `RemoteA2aAgent`: a stand-in that forwards the job over A2A to the real agent's URL." |
+| 6 | `agents/coordinator/agent.py` | `helper(...)`, `sub_agents=[...]` and `tools=[AgentTool(...)]` | "Each helper is a `RemoteA2aAgent`: a stand-in that forwards the job over A2A to the real agent's URL. `sub_agents` lets Gemini hand a one-topic question to one helper; `tools` lets it ask several helpers and combine the answers." |
 | 7 | same file | `class HelperAgent` and `A2A_TIMEOUT_SECONDS` | "It hides the helper's duplicate progress messages, and gives each helper 40 seconds in total before telling the student to try again (failure test 1)." |
 | 8 | `agents/common/cloud_auth.py` | `id_token_headers` and `GoogleIdTokenAuth` | "Gets a Google ID token for the target URL, caches it 50 minutes, and adds it as `Authorization: Bearer`." |
 | 9 | `agents/common/safe_mcp.py` | `class SafeMcpToolset` | "If a tool server is down, the agent gets stand-in tools that say 'system down', so it tells the student honestly (failure test 2)." |
@@ -18,7 +18,7 @@ Each file has comments on almost every line, so you can read them aloud if you g
 | 11 | `agents/common/safety.py` + `block_unsafe_requests` / `hide_private_data` in `agents/coordinator/agent.py` | `before_agent_callback=` and `after_model_callback=` | "Safety rules in plain Python: block money/grades/health actions before any AI runs, and replace IDs, emails and phones with [hidden]. Tests: `python3 -m pytest tests`." |
 | 12 | `agents/coordinator/agent.py` | `HelperAgent._progress` | "Turns A2A status updates into '⏳ working...' lines so the student sees progress live." |
 | bonus | `mcp_servers/tickets/server.py` `create_ticket` | `re.fullmatch(STUDENT_ID_PATTERN, ...)` | "Tools check their inputs, because an AI model can send a made-up value. Tests: `tests/test_tools.py`." |
-| bonus | `.github/workflows/tests.yml` | the steps list | "GitHub runs our lint check and 15 tests on every push; that's the green check on the PR." |
+| bonus | `.github/workflows/tests.yml` | the steps list | "GitHub runs our lint check and 19 tests on every push; that's the green check on the PR." |
 | bonus | `deploy/deploy.sh` step 5 | the `allow` lines | "This is the whole access-control list: who may call whom." |
 
 ## Python bits classmates may ask about (with JavaScript comparisons)

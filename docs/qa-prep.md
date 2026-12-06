@@ -55,7 +55,7 @@ Between agents, A2A streams task updates (submitted → working → done). `Help
 6.2 s, and the answer at 8.3 s (`docs/results/stream-demo.txt`).
 
 **Q: How does the Coordinator choose a helper?**
-**Gemini reads each helper's name and description and calls a built-in `transfer_to_agent` tool.**
+**Gemini reads each helper's name and description and decides; no keyword rules.** For a one-topic question it calls ADK's built-in `transfer_to_agent` tool and the helper answers directly (with streaming progress). For a question that needs two or three helpers, it calls them as tools (`ask_advising`, `ask_it_help`, `ask_library`, ADK `AgentTool`), possibly at the same time, then combines their answers into one reply. Each of those calls is still an A2A message.
 
 ## Security
 
