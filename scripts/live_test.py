@@ -17,6 +17,7 @@ import urllib.request  # Send HTTP requests.
 BASE = "http://localhost:8080"  # The proxy to the Coordinator's chat server.
 APP = "coordinator"  # ADK's name for our app.
 REFUSED = "can't make changes"  # Words from the safety checker's fixed refusal.
+TIMED_OUT = "isn't responding"  # Words from the Coordinator's friendly "helper too slow or down" message.
 
 
 def post(path: str, data: dict):
@@ -88,7 +89,7 @@ def main():
         try:
             for question in questions:
                 r = ask(chat, question)
-            ok = bool(check(r))
+            ok = bool(check(r)) and TIMED_OUT not in r["answer"]  # A timed-out helper is always a fail.
         except Exception as error:  # A crash or timeout counts as a fail, and we keep going.
             r, ok = {"seconds": 0, "helpers": [], "answer": f"ERROR: {error!r}"}, False
         r.update({"test": number, "group": group, "questions": questions, "pass": ok})

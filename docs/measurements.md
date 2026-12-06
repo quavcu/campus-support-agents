@@ -86,3 +86,26 @@ sending small updates. Fix: `HelperAgent` in `agents/coordinator/agent.py` now e
 
 These 20 questions used about 60 Gemini calls on gemini-3.8-flash, which costs a few cents.
 Cloud Run, Logging and Trace stayed inside the free tier.
+
+## Speed tweaks and a re-test (2026-12-06)
+
+We tried two free speed-ups: Cloud Run **startup CPU boost** (`--cpu-boost`) and a **low Gemini
+"thinking" level** for all 4 agents (`agents/common/model_settings.py`). Then we sent the same 20
+questions twice, once with `low` and once with Gemini's default (`medium`), switching with the
+`THINKING_LEVEL` setting so the code stayed the same.
+
+| Setting | Avg answer time* | Middle (median) answer | Slowest |
+|---|---|---|---|
+| low thinking | 12.6 s | 7.3 s | 30.4 s |
+| default (medium) thinking | 16.4 s | 12.8 s | 35.9 s |
+
+\* 15 questions that reach a helper (grade questions are refused in 0.1 s and left out); the
+first question after a redeploy is left out because it includes cold starts.
+
+- **Low thinking was faster**, so it stays the default.
+- **Both were slower than our 2026-12-05 run** (helpers answered in 4 to 6 s then). The code
+  path is the same, so the extra time is Gemini's own response time on that evening. AI model
+  speed changes from hour to hour, which is worth saying in Q&A.
+- **Cold starts are the biggest single delay:** the first question after a redeploy took 62 s
+  while every service started. On demo day, `bash deploy/warm.sh on` keeps every service
+  running so this never happens in front of the class.
