@@ -27,6 +27,7 @@ from google.genai import types  # Gemini's message format: Content (a message) m
 from common.cloud_auth import GoogleIdTokenAuth  # Our helper: signs requests on Cloud Run (no-op locally).
 from common.observability import setup_tracing  # Our helper: sends traces to Cloud Trace (when turned on).
 from common.safety import REFUSAL, blocked_topic, log_safety, redact  # Our safety checker (rules in code).
+from common.model_settings import FAST_MODEL_SETTINGS  # Our helper: low "thinking" level = faster answers.
 
 setup_tracing("coordinator")  # Must run BEFORE the HTTP client below is created, so its calls are traced.
 log = logging.getLogger("coordinator")
@@ -178,6 +179,7 @@ def hide_private_data(callback_context, llm_response):
 root_agent = Agent(
     name="coordinator",  # Short ID, shown in logs.
     model=os.environ.get("GEMINI_MODEL", "gemini-3.8-flash"),  # Which Gemini model thinks for it.
+    generate_content_config=FAST_MODEL_SETTINGS,  # Think less, answer faster (see common/model_settings.py).
     description="Front desk for campus student support questions.",
     # The instruction is the Coordinator's "job description".
     instruction=(

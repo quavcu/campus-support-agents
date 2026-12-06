@@ -87,6 +87,15 @@ Get the new code into Cloud Shell (step 1) and run `bash deploy/deploy.sh` again
 
 **Roll back** (go back to an older version) if a new one breaks: Console → **Cloud Run** → click a service → **Revisions** tab → pick an older revision → **Manage traffic** → send 100% to it.
 
+## Demo day: keep everything warm
+
+A **cold start** is the extra wait when a service was idle and Cloud Run must start it again. To skip it on demo day:
+
+```bash
+bash deploy/warm.sh on     # about 1 hour before the demo
+bash deploy/warm.sh off    # right after the demo (it costs about $0.08 per hour while on)
+```
+
 ## Notes
 
 - Fake data lives in memory. When a service shuts down after being idle, its bookings and tickets reset. That's fine for a demo. On demo day, open the chat page a few minutes early so everything is warm.

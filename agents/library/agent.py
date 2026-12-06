@@ -8,6 +8,8 @@ import os  # Read settings from environment variables (.env).
 
 from google.adk.agents import Agent  # ADK's agent class.
 
+from common.model_settings import FAST_MODEL_SETTINGS  # Our helper: low "thinking" level = faster answers.
+
 # Fake library catalog.
 BOOKS = [
     {"title": "Computer Networking: A Top-Down Approach", "call_number": "TK5105.5", "available": True},
@@ -47,6 +49,7 @@ def list_events(date: str = "") -> list[dict]:
 root_agent = Agent(
     name="library",  # Short ID used by the Coordinator.
     model=os.environ.get("GEMINI_MODEL", "gemini-3.8-flash"),
+    generate_content_config=FAST_MODEL_SETTINGS,  # Think less, answer faster (see common/model_settings.py).
     description="Searches the library catalog and lists upcoming campus events.",
     instruction=(
         "You are the library and campus events assistant. Be short and friendly.\n"

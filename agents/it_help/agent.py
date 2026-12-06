@@ -12,6 +12,7 @@ from google.adk.tools.mcp_tool import StreamableHTTPConnectionParams  # "Reach t
 
 from common.cloud_auth import id_token_headers  # Our helper: signs requests on Cloud Run (no-op locally).
 from common.safe_mcp import SafeMcpToolset  # Our helper: McpToolset that reports a dead server clearly.
+from common.model_settings import FAST_MODEL_SETTINGS  # Our helper: low "thinking" level = faster answers.
 
 # Where the Tickets MCP server lives. Locally: our own computer, port 8002.
 TICKETS_MCP_URL = os.environ.get("TICKETS_MCP_URL", "http://127.0.0.1:8002/mcp")
@@ -49,6 +50,7 @@ ticket_tools = SafeMcpToolset(
 root_agent = Agent(
     name="it_help",  # Short ID used by the Coordinator.
     model=os.environ.get("GEMINI_MODEL", "gemini-3.8-flash"),
+    generate_content_config=FAST_MODEL_SETTINGS,  # Think less, answer faster (see common/model_settings.py).
     description="Answers campus IT questions (Wi-Fi, email, Canvas, printing, passwords) and manages help-desk tickets.",
     instruction=(
         "You are the campus IT help assistant. Be short and friendly.\n"
