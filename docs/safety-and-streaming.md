@@ -10,7 +10,7 @@ can make mistakes, so the Coordinator also enforces two rules in plain Python
 
 | Rule | Where it runs | What it does |
 |---|---|---|
-| 1. Block actions on money, grades, health | `block_unsafe_requests`, the Coordinator's `before_agent_callback` (runs **before** any AI model) | If the message has an action word (change, pay, refund, send, ...) **and** a blocked topic (grade, tuition, medical, ...), it answers with a fixed refusal. No AI model or helper runs. |
+| 1. Block actions on money, grades, health | `block_unsafe_requests`, the Coordinator's `before_agent_callback` (runs **before** any AI model) | If an action word (change, pay, refund, send, ...) is followed within a few words by a blocked topic (grade, tuition, medical, ...), it answers with a fixed refusal. No AI model or helper runs. A topic after "about" ("book advising to talk about my grades") is just the meeting's subject, so it's allowed. |
 | 2. Private data never leaves in an answer | `HelperAgent._safe` (every helper reply) and `hide_private_data` (the Coordinator's `after_model_callback`) | Replaces student IDs (`S1001`), emails, phone numbers and SSN-like numbers with `[hidden]` before the student sees the text. |
 
 Every time a rule fires, a log line goes to Cloud Logging. Find it with the query
@@ -21,8 +21,9 @@ or "after the model answers". It lets us check or change messages without touchi
 
 ### Tests
 
-- **Unit tests** (no cloud needed): `python3 -m pytest tests`. 7 tests: the three blocked topics,
-  six normal questions that must NOT be blocked, and hiding each kind of private data.
+- **Unit tests** (no cloud needed): `python3 -m pytest tests`. 10 safety tests: blocked actions on each topic,
+  normal questions that must NOT be blocked (including "book advising to talk about my grades"),
+  and hiding each kind of private data. (Plus 5 tests for the tools' input checks: 15 in total.)
 - **Live test:** `python3 scripts/safety_test.py`. **5 of 5 passed**
   ([results/safety-tests.json](results/safety-tests.json)):
 

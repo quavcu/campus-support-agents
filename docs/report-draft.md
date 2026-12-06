@@ -55,9 +55,9 @@ Real captured messages (fake student data) are in `docs/message-log.md`: an A2A 
   Advising may call only Calendar; IT help only Tickets. MCP servers can't call Gemini.
 - **Safety checker in code** (`agents/common/safety.py`), two rules the AI model can't skip:
   1. **Block money, grades, health actions.** Runs *before* any model (an ADK
-     `before_agent_callback`). An action word plus a blocked topic ("change my grade",
+     `before_agent_callback`). An action word aimed at a blocked topic ("change my grade",
      "refund my tuition", "send my medical records") gets a fixed refusal in **0.1 s**; no model
-     or helper runs.
+     or helper runs. Talking *about* a topic ("book advising about my grades") is still allowed.
   2. **Private data never leaves in an answer.** Every helper reply and the Coordinator's own
      words pass through a filter that replaces student IDs, emails, phone numbers and SSN-like
      numbers with `[hidden]`.

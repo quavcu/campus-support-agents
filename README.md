@@ -17,12 +17,12 @@ A small team of AI "agents" (programs that can read a question, decide what to d
 |------|--------------------|
 | **ADK** | Google's Agent Development Kit, the Python library we use to build each agent. |
 | **A2A** | "Agent-to-Agent", a standard way for one agent to send a task to another over the network. |
-| **MCP** | "Model Context Protocol", a standard way for an agent to call a tool, like our calendar, ticket, and knowledge-base servers. |
+| **MCP** | "Model Context Protocol", a standard way for an agent to call a tool, like our Calendar and Tickets servers. |
 | **MCP server** | A small program that offers tools. Our agents connect to it over HTTP. |
 | **Streamable HTTP** | How agents and MCP servers talk: normal web requests (POST) to a URL like `http://127.0.0.1:8001/mcp`. |
 | **Agent Card** | A small public JSON file each agent publishes at `/.well-known/agent-card.json`: its name, what it does (skills), and its address. Other agents read it to know how to reach it. |
 | **Port** | A numbered "door" on a computer. Each of our servers listens on its own port (8001, 8101, ...). |
-| **Safety checker** | Blocks anything about money, grades, or health. Agents never act on those. |
+| **Safety checker** | Plain Python rules (not AI) that refuse requests to *change* money, grades, or health records, and hide private data like student IDs. Asking *about* them is fine. |
 
 ## Data
 
@@ -30,11 +30,24 @@ All student data in this project is **fake** test data. No real student informat
 
 ## Status
 
-- **Milestone 2 done: one agent + one tool.** An agent books fake advising appointments through the Calendar MCP server.
-- **Milestone 3 done: helper agents over A2A.** The Coordinator hands each question to the Advising, IT help, or Library agent. Each helper runs as its own server and publishes an Agent Card.
+All parts are built, deployed on Google Cloud Run (6 private services in `us-east4`), and tested.
 
-- **Tickets MCP server added.** IT help now opens and checks tickets through it.
-- **Ready for Google Cloud.** One `deploy/deploy.sh` script puts everything on Cloud Run. See [deploy/DEPLOY.md](deploy/DEPLOY.md).
+- **Agents:** Coordinator + 3 helpers (Advising, IT help, Library) talking over **A2A**.
+- **Tools:** Calendar and Tickets **MCP** servers. Each tool checks its inputs (ID format, length).
+- **Security:** every service is private, has its own service account, and may only call the services it needs (see [deploy/deploy.sh](deploy/deploy.sh), step 5). All traffic uses HTTPS (TLS).
+- **Safety checker:** in code, with tests. See [docs/safety-and-streaming.md](docs/safety-and-streaming.md).
+- **Observability:** Cloud Logging hop logs + Cloud Trace. Results: [docs/measurements.md](docs/measurements.md), [docs/failure-tests.md](docs/failure-tests.md), [docs/message-log.md](docs/message-log.md).
+- **Automatic checks:** GitHub runs the lint check and tests on every push ([.github/workflows/tests.yml](.github/workflows/tests.yml)).
+
+## Run the tests
+
+No AI, no cloud, and no API key needed. With your venv on:
+
+```powershell
+pip install pytest ruff
+python -m pytest    # 15 tests: safety checker + tool input checks
+ruff check .        # Lint: flags mistakes and messy code
+```
 
 ## Folder layout
 
@@ -45,19 +58,31 @@ campus-support-agents/
 │   ├── advising/           # Helper: advising appointments (uses the Calendar MCP server).
 │   ├── it_help/            # Helper: IT status + tickets (uses the Tickets MCP server).
 │   ├── library/            # Helper: book search and campus events (fake data).
-│   ├── common/
-│   │   └── cloud_auth.py   # Signs service-to-service calls on Cloud Run (does nothing locally).
+│   ├── common/             # Shared helpers used by several services:
+│   │   ├── cloud_auth.py   #   signs service-to-service calls on Cloud Run (does nothing locally)
+│   │   ├── safety.py       #   safety checker: block money/grades/health actions, hide private data
+│   │   ├── safe_mcp.py     #   clear "system down" answer when a tool server is unreachable
+│   │   └── observability.py#   Cloud Trace, hop logs (time + size), fault switches for failure tests
 │   └── serve_a2a.py        # Runs one helper as an A2A server + publishes its Agent Card.
 ├── mcp_servers/
 │   ├── calendar/server.py  # Calendar MCP server (fake data).
 │   └── tickets/server.py   # Tickets MCP server (fake data).
 ├── scripts/
 │   ├── start_all.py               # Starts both MCP servers + 3 helpers in one window.
-│   └── check_calendar_server.py   # Tests the Calendar server with no AI and no API key.
+│   ├── check_calendar_server.py   # Tests the Calendar server with no AI and no API key.
+│   ├── measure.py                 # Sends 20 questions and measures delays and message sizes.
+│   ├── failure_tests.py           # Slow agent, dead tool, bad message tests.
+│   ├── safety_test.py             # Live safety checks against the deployed system.
+│   ├── stream_demo.py             # Shows streaming "working on it" updates.
+│   └── compare_protocols.py       # REST vs MCP vs A2A comparison (stretch goal).
+├── tests/                  # Automatic tests (pytest): safety checker + tool input checks.
+├── docs/                   # Results, diagrams, report draft, demo script, Q&A prep.
+├── .github/workflows/      # GitHub Actions: runs lint + tests on every push.
 ├── deploy/
 │   ├── deploy.sh           # Puts everything on Google Cloud Run.
 │   └── DEPLOY.md           # Beginner steps for deploying.
 ├── Dockerfile              # Recipe for the container image Cloud Run runs.
+├── pyproject.toml          # Settings for the lint and test tools.
 ├── .env.example            # Template for your secret settings. Copy to .env.
 └── requirements.txt        # Python libraries to install.
 ```
@@ -222,4 +247,4 @@ Press **Ctrl+C** in each window. Restarting resets all bookings and tickets, sin
 ## Team
 
 - Quang
-- Partner (to be added)
+- Raj

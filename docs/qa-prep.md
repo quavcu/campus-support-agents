@@ -71,7 +71,7 @@ Our code gets it in `agents/common/cloud_auth.py` and puts it in the `Authorizat
 
 **Q: How do you stop private data leaving the system?**
 **A safety checker in code (`agents/common/safety.py`) with two rules the AI can't skip.**
-Rule 1 runs before any model: an action word plus money/grades/health gets a fixed refusal in 0.1 s.
+Rule 1 runs before any model: an action word aimed at money/grades/health ("change my grade") gets a fixed refusal in 0.1 s. Just talking *about* them ("book advising about my grades") is allowed.
 Rule 2 replaces student IDs, emails, phones and SSN-like numbers with `[hidden]` in every answer.
 7 unit tests and 5 of 5 live tests passed. The agents' instructions are a second layer.
 

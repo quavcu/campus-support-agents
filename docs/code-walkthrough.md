@@ -6,7 +6,7 @@ Each file has comments on almost every line, so you can read them aloud if you g
 | # | File | What to point at | One-sentence explanation |
 |---|---|---|---|
 | 1 | `mcp_servers/calendar/server.py` | `@mcp.tool()` above `list_slots` | "This decorator turns a normal Python function into a tool any agent can call over MCP; the docstring tells the AI what it does." |
-| 2 | same file, bottom | `mcp.run(transport="streamable-http", ... stateless_http=True)` | "It listens over HTTP at `/mcp`; stateless means each request stands alone, so restarts don't break anything." |
+| 2 | same file, bottom | `mcp.streamable_http_app(stateless_http=True, ...)` and `uvicorn.run(app, ...)` | "This builds the MCP web app at `/mcp` and uvicorn serves it over HTTP; stateless means each request stands alone, so restarts don't break anything." |
 | 3 | `agents/advising/agent.py` | `McpToolset(...)` and `header_provider=` | "This connects the agent to the Calendar server's tools and attaches our ID token to every call." |
 | 4 | same file | `Agent(name=..., model=..., instruction=..., tools=[...])` | "An agent is just a model, instructions, and tools." |
 | 5 | `agents/serve_a2a.py` | `to_a2a(root_agent, ...)` | "This wraps a helper agent in an A2A web server: it publishes the Agent Card and accepts jobs." |
@@ -17,6 +17,8 @@ Each file has comments on almost every line, so you can read them aloud if you g
 | 10 | `agents/common/observability.py` | `class HopLogMiddleware` | "Every service logs one line per message: protocol method, time, and bytes. That's where our measurement table comes from." |
 | 11 | `agents/common/safety.py` + `block_unsafe_requests` / `hide_private_data` in `agents/coordinator/agent.py` | `before_agent_callback=` and `after_model_callback=` | "Safety rules in plain Python: block money/grades/health actions before any AI runs, and replace IDs, emails and phones with [hidden]. Tests: `python3 -m pytest tests`." |
 | 12 | `agents/coordinator/agent.py` | `HelperAgent._progress` | "Turns A2A status updates into '⏳ working...' lines so the student sees progress live." |
+| bonus | `mcp_servers/tickets/server.py` `create_ticket` | `re.fullmatch(STUDENT_ID_PATTERN, ...)` | "Tools check their inputs, because an AI model can send a made-up value. Tests: `tests/test_tools.py`." |
+| bonus | `.github/workflows/tests.yml` | the steps list | "GitHub runs our lint check and 15 tests on every push; that's the green check on the PR." |
 | bonus | `deploy/deploy.sh` step 5 | the `allow` lines | "This is the whole access-control list: who may call whom." |
 
 ## Python bits classmates may ask about (with JavaScript comparisons)
