@@ -97,10 +97,11 @@ questions twice, once with `low` and once with Gemini's default (`medium`), swit
 | Setting | Avg answer time* | Middle (median) answer | Slowest |
 |---|---|---|---|
 | low thinking | 12.6 s | 7.3 s | 30.4 s |
-| default (medium) thinking | 16.4 s | 12.8 s | 35.9 s |
+| default (medium) thinking | 15.7 s | 12.4 s | 35.9 s |
 
-\* 15 questions that reach a helper (grade questions are refused in 0.1 s and left out); the
-first question after a redeploy is left out because it includes cold starts.
+\* Questions that reach a helper (grade questions are refused in 0.1 s and left out): 16 per
+run, except that the low run leaves out its first question (62 s), because it came right after a
+redeploy and included cold starts.
 
 - **Low thinking was faster**, so it stays the default.
 - **Both were slower than our 2026-12-05 run** (helpers answered in 4 to 6 s then). The code
