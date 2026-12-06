@@ -45,6 +45,23 @@ SLOTS = [
     {"slot_id": "A4", "advisor": "Dr. Chen",   "date": "2026-12-09", "time": "11:00", "booked_by": None},
     {"slot_id": "A5", "advisor": "Dr. Patel",  "date": "2026-12-10", "time": "13:00", "booked_by": None},
     {"slot_id": "A6", "advisor": "Dr. Patel",  "date": "2026-12-10", "time": "15:30", "booked_by": None},
+    # More slots for the next two weeks, so the demo has choices (and some are already taken).
+    {"slot_id": "A7",  "advisor": "Dr. Okafor", "date": "2026-12-08", "time": "09:00", "booked_by": "S1004"},
+    {"slot_id": "A8",  "advisor": "Dr. Okafor", "date": "2026-12-08", "time": "11:30", "booked_by": None},
+    {"slot_id": "A9",  "advisor": "Dr. Rivera", "date": "2026-12-09", "time": "15:00", "booked_by": None},
+    {"slot_id": "A10", "advisor": "Dr. Nguyen", "date": "2026-12-09", "time": "16:00", "booked_by": None},
+    {"slot_id": "A11", "advisor": "Dr. Chen",   "date": "2026-12-10", "time": "10:30", "booked_by": "S1012"},
+    {"slot_id": "A12", "advisor": "Dr. Nguyen", "date": "2026-12-11", "time": "09:00", "booked_by": None},
+    {"slot_id": "A13", "advisor": "Dr. Okafor", "date": "2026-12-11", "time": "13:30", "booked_by": None},
+    {"slot_id": "A14", "advisor": "Dr. Patel",  "date": "2026-12-11", "time": "15:00", "booked_by": "S1020"},
+    {"slot_id": "A15", "advisor": "Dr. Rivera", "date": "2026-12-14", "time": "10:00", "booked_by": None},
+    {"slot_id": "A16", "advisor": "Dr. Chen",   "date": "2026-12-14", "time": "14:30", "booked_by": None},
+    {"slot_id": "A17", "advisor": "Dr. Nguyen", "date": "2026-12-15", "time": "11:00", "booked_by": "S1007"},
+    {"slot_id": "A18", "advisor": "Dr. Patel",  "date": "2026-12-15", "time": "13:00", "booked_by": None},
+    {"slot_id": "A19", "advisor": "Dr. Okafor", "date": "2026-12-16", "time": "09:30", "booked_by": None},
+    {"slot_id": "A20", "advisor": "Dr. Chen",   "date": "2026-12-16", "time": "16:00", "booked_by": None},
+    {"slot_id": "A21", "advisor": "Dr. Rivera", "date": "2026-12-17", "time": "12:00", "booked_by": None},
+    {"slot_id": "A22", "advisor": "Dr. Nguyen", "date": "2026-12-18", "time": "10:00", "booked_by": None},
 ]
 
 # ---------------------------------------------------------------------------

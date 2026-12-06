@@ -29,6 +29,14 @@ mcp = MCPServer(name="tickets")  # Agents see this name when they connect.
 TICKETS = {
     "T001": {"student_id": "S0007", "category": "wifi", "problem": "Wi-Fi drops in dorm B.", "status": "resolved"},
     "T002": {"student_id": "S1001", "category": "email", "problem": "Can't log in to email.", "status": "in_progress"},
+    "T003": {"student_id": "S1003", "category": "canvas", "problem": "Canvas course page is blank.", "status": "open"},
+    "T004": {"student_id": "S1005", "category": "printing", "problem": "Printer 2 is out of toner.", "status": "resolved"},
+    "T005": {"student_id": "S1008", "category": "password", "problem": "Password reset link expired.", "status": "resolved"},
+    "T006": {"student_id": "S1010", "category": "wifi", "problem": "New laptop cannot join Wi-Fi.", "status": "in_progress"},
+    "T007": {"student_id": "S1012", "category": "email", "problem": "Emails from professors go to spam.", "status": "open"},
+    "T008": {"student_id": "S1015", "category": "canvas", "problem": "Quiz timer froze in Canvas.", "status": "in_progress"},
+    "T009": {"student_id": "S1018", "category": "other", "problem": "Lab computer 14 won't turn on.", "status": "open"},
+    "T010": {"student_id": "S1020", "category": "printing", "problem": "Print credits missing after top-up.", "status": "open"},
 }
 
 # The only categories we accept. Anything else becomes "other".
