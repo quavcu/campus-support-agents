@@ -13,7 +13,7 @@ Run it with:  python mcp_servers/calendar/server.py
 """
 
 import os  # Read settings (like the port number) from environment variables.
-import re  # Regular expressions: check that a student ID looks like "S1001".
+import re  # Regular expressions: check that a student ID looks like "V00123456".
 
 import sys  # sys.path = the folders Python searches when we "import" something.
 from pathlib import Path  # Build file paths that work on Windows, Mac, and Linux.
@@ -41,7 +41,7 @@ mcp = MCPServer(name="calendar")
 SLOTS = [
     {"slot_id": "A1", "advisor": "Dr. Rivera", "date": "2026-12-08", "time": "10:00", "booked_by": None},
     {"slot_id": "A2", "advisor": "Dr. Rivera", "date": "2026-12-08", "time": "14:00", "booked_by": None},
-    {"slot_id": "A3", "advisor": "Dr. Chen",   "date": "2026-12-09", "time": "09:30", "booked_by": "S0007"},
+    {"slot_id": "A3", "advisor": "Dr. Chen",   "date": "2026-12-09", "time": "09:30", "booked_by": "V00765432"},
     {"slot_id": "A4", "advisor": "Dr. Chen",   "date": "2026-12-09", "time": "11:00", "booked_by": None},
     {"slot_id": "A5", "advisor": "Dr. Patel",  "date": "2026-12-10", "time": "13:00", "booked_by": None},
     {"slot_id": "A6", "advisor": "Dr. Patel",  "date": "2026-12-10", "time": "15:30", "booked_by": None},
@@ -82,12 +82,12 @@ def book_slot(slot_id: str, student_id: str) -> dict:
 
     Args:
         slot_id: The slot to book, like "A1" (get it from list_slots).
-        student_id: The student's (fake) ID, like "S1001".
+        student_id: The student's (fake) ID, like "V00123456".
     """
     # Input check: never trust what a caller sends (an AI model can make up a strange value).
-    student_id = student_id.strip().upper()  # Accept " s1001 " as "S1001".
-    if not re.fullmatch(r"S\d{4}", student_id):  # fullmatch = the WHOLE text must be "S" + 4 digits.
-        return {"ok": False, "message": "Student ID must be the letter S plus 4 digits."}
+    student_id = student_id.strip().upper()  # Accept " v00123456 " as "V00123456".
+    if not re.fullmatch(r"V\d{8}", student_id):  # fullmatch = the WHOLE text must be "V" + 8 digits.
+        return {"ok": False, "message": "Student ID must be the letter V plus 8 digits (VCU format)."}
     for slot in SLOTS:  # Find the slot with this ID.
         if slot["slot_id"] == slot_id.strip().upper():  # Accept "a1" or "A1".
             if slot["booked_by"] is not None:  # Already taken -> refuse politely.

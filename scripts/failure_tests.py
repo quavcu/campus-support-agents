@@ -98,9 +98,9 @@ def main():
 
     print("TEST 2: dead tool (Tickets MCP server answers 503 to everything)")
     set_env("tickets-mcp", update="FAULT_DOWN=1")
-    during = ask("I'm student S1001. My Wi-Fi keeps dropping in my dorm. Please open a ticket.")
+    during = ask("I'm student V00123456. My Wi-Fi keeps dropping in my dorm. Please open a ticket.")
     set_env("tickets-mcp", remove="FAULT_DOWN")
-    after = ask("I'm student S1001. My Wi-Fi keeps dropping in my dorm. Please open a ticket.")
+    after = ask("I'm student V00123456. My Wi-Fi keeps dropping in my dorm. Please open a ticket.")
     results["2_dead_tool"] = {"fault": "tickets-mcp: FAULT_DOWN=1", "during": during, "after_fix": after}
 
     print("TEST 3: bad messages (sent straight to Advising A2A and Calendar MCP)")
