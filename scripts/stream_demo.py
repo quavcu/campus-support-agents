@@ -16,7 +16,7 @@ import time  # Stopwatch.
 import urllib.request  # Send HTTP requests (standard library only).
 
 BASE = "http://localhost:8080"  # The proxy to the Coordinator.
-QUESTION = "I'm student V00123456. The printer in the library is jammed. Please open a ticket."
+QUESTION = "I'm student S1001. The printer in the library is jammed. Please open a ticket."
 
 
 def post(path: str, data: dict):
