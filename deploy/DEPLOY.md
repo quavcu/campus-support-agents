@@ -83,7 +83,9 @@ Console → **Cloud Run** → click a service → **Logs**. Every A2A and MCP re
 
 ## Updating after a code change
 
-Get the new code into Cloud Shell (step 1) and run `bash deploy/deploy.sh` again. It rebuilds and updates everything.
+Get the new code into Cloud Shell (step 1) and run `bash deploy/deploy.sh` again. It rebuilds and updates everything. The script prints the image version it deployed (like `5e94dfc`).
+
+**Roll back** (go back to an older version) if a new one breaks: Console → **Cloud Run** → click a service → **Revisions** tab → pick an older revision → **Manage traffic** → send 100% to it.
 
 ## Notes
 

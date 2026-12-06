@@ -1,0 +1,12 @@
+# Settings for our code tools (not a package: we install libraries from requirements.txt).
+
+# Ruff = a "linter": it reads our code and flags mistakes and messy style. Run: ruff check .
+[tool.ruff]
+line-length = 130  # Our lines are long because of the beginner comments at the end.
+
+[tool.ruff.lint]
+select = ["E", "F", "B"]  # E = style errors, F = real mistakes (unused imports, typos), B = common bugs.
+
+# Pytest = our test runner. Run: python3 -m pytest
+[tool.pytest.ini_options]
+testpaths = ["tests"]

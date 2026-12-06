@@ -136,7 +136,7 @@ def main():
         do_mcp_call()
         time.sleep(0.1)
         with open(f"{OUT}/wire-capture.txt", "w") as f:
-            for title, record in zip(["REST: GET /api/slots", "MCP: POST /mcp tools/call"], wire[:2]):
+            for title, record in zip(["REST: GET /api/slots", "MCP: POST /mcp tools/call"], wire[:2], strict=False):
                 f.write(f"===== {title} =====\n--- sent by the client ---\n")
                 f.write(record["sent"].decode(errors="replace") + "\n--- sent back by the server ---\n")
                 f.write(record["received"].decode(errors="replace") + "\n\n")

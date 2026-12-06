@@ -18,10 +18,10 @@ from dotenv import load_dotenv  # Reads the .env file into environment variables
 
 load_dotenv()  # Do this FIRST, so the agent sees GOOGLE_API_KEY and other settings.
 
-import uvicorn  # A small web server program that runs our app.
-from google.adk.a2a.utils.agent_to_a2a import to_a2a  # ADK helper: wraps an agent in an A2A web app.
+import uvicorn  # noqa: E402 (imported after load_dotenv on purpose). A small web server program that runs our app.
+from google.adk.a2a.utils.agent_to_a2a import to_a2a  # noqa: E402 ADK helper: wraps an agent in an A2A web app.
 
-from common.observability import instrument_app, setup_tracing  # Our helper: traces, hop logs, fault switches.
+from common.observability import instrument_app, setup_tracing  # noqa: E402 Our helper: traces, hop logs, fault switches.
 
 # Which port each helper uses on your computer.
 LOCAL_PORTS = {"advising": 8101, "it_help": 8102, "library": 8103}

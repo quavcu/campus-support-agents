@@ -18,7 +18,10 @@ set -euo pipefail  # Stop at the first error, and treat unset variables as error
 PROJECT_ID="campus-support-agents"  # Our Google Cloud project.
 REGION="us-east4"                   # Northern Virginia data center (close to Richmond).
 REPO="campus-agents"                # Artifact Registry folder that stores our container image.
-IMAGE="$REGION-docker.pkg.dev/$PROJECT_ID/$REPO/app:latest"  # Full name of our image.
+# Each build gets its own version tag: the git commit ID (like "5e94dfc"), or the date and time
+# if this folder isn't a git copy. Old versions stay in the registry, so we can roll back to one.
+VERSION=$(git rev-parse --short HEAD 2>/dev/null || date +%Y%m%d-%H%M%S)
+IMAGE="$REGION-docker.pkg.dev/$PROJECT_ID/$REPO/app:$VERSION"  # Full name of this build's image.
 MODEL="gemini-3.8-flash"            # Gemini model all agents use.
 
 gcloud config set project "$PROJECT_ID"  # Make every gcloud command below use our project.
@@ -122,6 +125,7 @@ allow calendar-mcp advising    # ...Advising may call Calendar...
 allow tickets-mcp it-help      # ...IT help may call Tickets. Nothing else is allowed.
 
 echo
+echo "Deployed image version: $VERSION"
 echo "Done! Open the chat page with:"
 echo "  gcloud run services proxy coordinator --region $REGION --port 8080"
 echo "then click Web Preview (the eye icon) > Preview on port 8080."
