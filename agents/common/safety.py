@@ -14,7 +14,7 @@ and are tested in tests/test_safety.py.
 """
 
 import json  # Write one log line as JSON (Cloud Logging reads it).
-import re  # Regular expressions: patterns that find text like "S1001" or "a@b.com".
+import re  # Regular expressions: patterns that find text like "V00123456" or "a@b.com".
 
 # ---------------------------------------------------------------------------
 # Rule 1: block actions on money, grades, health
@@ -74,7 +74,7 @@ def blocked_topic(text: str) -> str | None:
 # ---------------------------------------------------------------------------
 
 PRIVATE_PATTERNS = {
-    "student_id": r"\bS\d{4}\b",  # Our fake student IDs: S + 4 digits, like S1001.
+    "student_id": r"\bV\d{8}\b",  # VCU-style student IDs: V + 8 digits, like V00123456 (ours are fake).
     "email": r"\b[\w.+-]+@[\w-]+(\.[\w-]+)+\b",  # name@school.edu
     "ssn": r"\b\d{3}-\d{2}-\d{4}\b",  # 123-45-6789
     "phone": r"(\+1[ -]?)?\(?\b\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}\b",  # (804) 555-1234, 804.555.1234
@@ -84,7 +84,7 @@ PRIVATE_PATTERNS = {
 def redact(text: str) -> tuple[str, list[str]]:
     """Replace private data with [hidden]. Returns (clean text, kinds of data that were hidden).
 
-    Example: "Ticket for S1001, email s1001@vcu.edu" -> ("Ticket for [hidden], email [hidden]",
+    Example: "Ticket for V00123456, email student@vcu.edu" -> ("Ticket for [hidden], email [hidden]",
                                                         ["student_id", "email"])
     """
     found = []
