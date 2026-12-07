@@ -20,7 +20,9 @@ CALENDAR_MCP_URL = os.environ.get("CALENDAR_MCP_URL", "http://127.0.0.1:8001/mcp
 # Every tool the Calendar server offers, limited to these two names.
 calendar_tools = SafeMcpToolset(
     server="calendar",  # Name used in the "system is down" message if the server is unreachable.
-    connection_params=StreamableHTTPConnectionParams(url=CALENDAR_MCP_URL),
+    # timeout=30: wait up to 30 s for the tool server. ADK's default (5 s) is shorter than a
+    # Cloud Run "cold start", so a sleeping server looked "down" on the first question.
+    connection_params=StreamableHTTPConnectionParams(url=CALENDAR_MCP_URL, timeout=30),
     tool_filter=["list_slots", "book_slot"],
     # Before each call, add our ID token so the private Calendar service on Cloud Run lets us in.
     header_provider=lambda context: id_token_headers(CALENDAR_MCP_URL),

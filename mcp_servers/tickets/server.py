@@ -5,7 +5,7 @@ Tools it offers to agents:
   2. get_ticket_status  -> look up a ticket by its ID
 
 Same design as the Calendar server: streamable HTTP at http://127.0.0.1:8002/mcp.
-Data lives only in memory. Restarting the server resets it.
+All data is FAKE. On Cloud Run it lives in Firestore (survives restarts); on a laptop, in memory.
 
 Run it with:  python mcp_servers/tickets/server.py
 """
@@ -21,15 +21,15 @@ from mcp.server.mcpserver import MCPServer  # The official MCP library's server 
 # Let this file import our shared helpers in agents/common (two folders up, then "agents").
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "agents"))
 from common.observability import instrument_app, setup_tracing  # noqa: E402  Traces, hop logs, fault switches.
+from common import fake_data  # noqa: E402  The fake starter data.
+from common.datastore import Table  # noqa: E402  Firestore-or-memory storage.
 
 mcp = MCPServer(name="tickets")  # Agents see this name when they connect.
 
-# Fake tickets that already exist, so "check my ticket" works right away.
-# A dictionary keyed by ticket ID (like a JS object used as a lookup table).
-TICKETS = {
-    "T001": {"student_id": "S0007", "category": "wifi", "problem": "Wi-Fi drops in dorm B.", "status": "resolved"},
-    "T002": {"student_id": "S1001", "category": "email", "problem": "Can't log in to email.", "status": "in_progress"},
-}
+# The tickets table: Firestore collection "tickets" on Cloud Run, or memory on a laptop.
+# Starter tickets (T001-T010, all fake) are in agents/common/fake_data.py.
+TICKETS = Table("tickets", fake_data.TICKETS)
+STUDENTS = Table("students", fake_data.STUDENTS)  # Used only to check that a student ID exists.
 
 # The only categories we accept. Anything else becomes "other".
 CATEGORIES = ["wifi", "email", "canvas", "printing", "password", "other"]
@@ -53,19 +53,23 @@ def create_ticket(student_id: str, category: str, problem: str) -> dict:
     student_id = student_id.strip().upper()  # Accept " s1001 " as "S1001".
     if not re.fullmatch(STUDENT_ID_PATTERN, student_id):  # fullmatch = the WHOLE text must fit the pattern.
         return {"ok": False, "message": "Student ID must be the letter S plus 4 digits."}
+    if STUDENTS.get(student_id) is None:  # The ID looks right, but is it a real (fake) student?
+        return {"ok": False, "message": "No student with that ID."}
     problem = problem.strip()  # Remove extra spaces at the start and end.
     if not problem:
         return {"ok": False, "message": "Please describe the problem in one sentence."}
     if len(problem) > MAX_PROBLEM_CHARS:
         return {"ok": False, "message": f"Please keep the problem under {MAX_PROBLEM_CHARS} characters."}
     category = category.lower() if category.lower() in CATEGORIES else "other"  # Clean up the category.
-    ticket_id = f"T{len(TICKETS) + 1:03d}"  # Next ID: T003, T004, ... (":03d" pads with zeros).
-    TICKETS[ticket_id] = {  # Save the new ticket in memory.
+    # Next ID = highest existing number + 1: T011, T012, ... (":03d" pads with zeros).
+    # (Fine for one server copy; deploy.sh runs max 1 instance.)
+    ticket_id = f"T{max(int(tid[1:]) for tid in TICKETS.all()) + 1:03d}"
+    TICKETS.put(ticket_id, {  # Save the new ticket (Firestore or memory).
         "student_id": student_id,
         "category": category,
         "problem": problem,
         "status": "open",  # Every new ticket starts as "open".
-    }
+    })
     return {"ok": True, "ticket_id": ticket_id, "status": "open", "message": "IT will email you within 1 business day."}
 
 

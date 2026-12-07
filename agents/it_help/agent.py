@@ -41,7 +41,9 @@ def check_system_status(system: str) -> dict:
 # The Tickets server's tools, limited to these two names.
 ticket_tools = SafeMcpToolset(
     server="ticket",  # Name used in the "system is down" message if the server is unreachable.
-    connection_params=StreamableHTTPConnectionParams(url=TICKETS_MCP_URL),
+    # timeout=30: wait up to 30 s for the tool server. ADK's default (5 s) is shorter than a
+    # Cloud Run "cold start", so a sleeping server looked "down" on the first question.
+    connection_params=StreamableHTTPConnectionParams(url=TICKETS_MCP_URL, timeout=30),
     tool_filter=["create_ticket", "get_ticket_status"],
     # Before each call, add our ID token so the private Tickets service on Cloud Run lets us in.
     header_provider=lambda context: id_token_headers(TICKETS_MCP_URL),

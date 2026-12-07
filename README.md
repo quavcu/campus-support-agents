@@ -28,6 +28,10 @@ A small team of AI "agents" (programs that can read a question, decide what to d
 
 All student data in this project is **fake** test data. No real student information is used.
 
+- The fake starter data is in [agents/common/fake_data.py](agents/common/fake_data.py): 21 students, 22 advising slots, 10 IT tickets, 12 books, 10 events.
+- **On Cloud Run** it lives in **Firestore** (Google's cloud database), so new bookings and tickets survive restarts. `scripts/seed_data.py` loads it (deploy.sh runs it).
+- **On your computer and in tests** the same code keeps it in memory instead ([agents/common/datastore.py](agents/common/datastore.py)).
+
 ## Status
 
 All parts are built, deployed on Google Cloud Run (6 private services in `us-east4`), and tested.
@@ -45,7 +49,7 @@ No AI, no cloud, and no API key needed. With your venv on:
 
 ```powershell
 pip install pytest ruff
-python -m pytest    # 19 tests: safety checker, tool input checks, Coordinator wiring
+python -m pytest    # 24 tests: safety checker, tool input checks, storage layer, Coordinator wiring
 ruff check .        # Lint: flags mistakes and messy code
 ```
 
@@ -57,18 +61,21 @@ campus-support-agents/
 │   ├── coordinator/        # Front desk. Routes each question to a helper over A2A.
 │   ├── advising/           # Helper: advising appointments (uses the Calendar MCP server).
 │   ├── it_help/            # Helper: IT status + tickets (uses the Tickets MCP server).
-│   ├── library/            # Helper: book search and campus events (fake data).
+│   ├── library/            # Helper: book search and campus events (Firestore on Cloud Run).
 │   ├── common/             # Shared helpers used by several services:
 │   │   ├── cloud_auth.py   #   signs service-to-service calls on Cloud Run (does nothing locally)
 │   │   ├── safety.py       #   safety checker: block money/grades/health actions, hide private data
 │   │   ├── safe_mcp.py     #   clear "system down" answer when a tool server is unreachable
+│   │   ├── fake_data.py    #   ALL the fake starter data (students, slots, tickets, books, events)
+│   │   ├── datastore.py    #   storage: Firestore on Cloud Run, memory on a laptop
 │   │   └── observability.py#   Cloud Trace, hop logs (time + size), fault switches for failure tests
 │   └── serve_a2a.py        # Runs one helper as an A2A server + publishes its Agent Card.
 ├── mcp_servers/
-│   ├── calendar/server.py  # Calendar MCP server (fake data).
-│   └── tickets/server.py   # Tickets MCP server (fake data).
+│   ├── calendar/server.py  # Calendar MCP server (slots in Firestore).
+│   └── tickets/server.py   # Tickets MCP server (tickets in Firestore).
 ├── scripts/
 │   ├── start_all.py               # Starts both MCP servers + 3 helpers in one window.
+│   ├── seed_data.py               # Copies the fake data into Firestore (deploy.sh runs it).
 │   ├── check_calendar_server.py   # Tests the Calendar server with no AI and no API key.
 │   ├── measure.py                 # Sends 20 questions and measures delays and message sizes.
 │   ├── failure_tests.py           # Slow agent, dead tool, bad message tests.
@@ -223,7 +230,7 @@ In the left **Events** panel, click a message to see each step: `transfer_to_age
 
 ### 8. Stop everything
 
-Press **Ctrl+C** in each window. Restarting resets all bookings and tickets, since the fake data lives only in memory.
+Press **Ctrl+C** in each window. Restarting resets all bookings and tickets: on your computer the data lives only in memory (on Cloud Run it's in Firestore).
 
 ### Common problems
 
