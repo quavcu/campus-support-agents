@@ -5,7 +5,10 @@ Each test starts a new chat; the two follow-up tests ask two questions in the sa
 "Helpers used" comes from the chat events: a transfer to one helper, or the Coordinator
 calling `ask_<helper>` tools for a multi-part question.
 
-**Result: 14 of 15 passed.** Test 3 failed: the Library agent was still starting up right
+**Re-run after the Gemini 20 s time limit and MCP connect fix (2026-12-06, about 05:50 UTC):
+15 of 15 passed**, answers between about 2 and 29 s. The table below is the first run.
+
+**First run result: 14 of 15 passed.** Test 3 failed: the Library agent was still starting up right
 after a redeploy (a cold start), so after 40 s the Coordinator gave the friendly "isn't
 responding" message, as designed. The first run counted that as a pass; the script now
 treats any "isn't responding" answer as a fail.

@@ -1,11 +1,13 @@
-# Final report (draft): Multi-Agent Campus Support System on GCP
+# Final report: Multi-Agent Campus Support System on GCP
 
 INFO 520 Data Communication, Fall 2026 · Team: Quang, Raj
 Repo: github.com/quavcu/campus-support-agents · Target length: 2 to 3 pages.
 
-> Remaining `[[TBD]]` spots are team choices (reflections, extra sources).
-> Numbers come from `docs/measurements.md`, `docs/failure-tests.md`, `docs/message-log.md`.
-> Each section says who writes it.
+> **Still to write (marked ✍️ below):** personal reflections (Quang and Raj, each in your own
+> words), and the AI tools/sources list in section 11. Everything else is filled in from the repo.
+> Numbers come from `docs/measurements.md`, `docs/failure-tests.md`, `docs/live-tests.md`,
+> `docs/message-log.md` and `docs/results/`. Each section says who owns it: read it, and change
+> any wording so you can explain it yourself in the Q&A.
 
 ---
 
@@ -18,24 +20,36 @@ access that job needs, and we studied the network traffic between them.
 
 ## 2. What we built (writer: Quang)
 
-- **Coordinator agent**: reads the question and hands it to the right helper. A **safety checker**
-  written in code blocks money, grades, and health actions and hides private data.
+- **Coordinator agent**: reads the question and lets Gemini decide which helper(s) should answer.
+  A one-topic question is handed to one helper. A multi-part question ("my Wi-Fi drops, and what's
+  on at the library?") is **fanned out**: the Coordinator asks several helpers and combines their
+  answers into one reply. The choice is made by the AI model, not by keyword rules. A **safety
+  checker** written in code blocks money, grades, and health actions and hides private data.
 - **Advising agent**: lists and books advising slots using the **Calendar MCP server**.
 - **IT help agent**: checks system status and opens or looks up tickets using the **Tickets MCP server**.
 - **Library and events agent**: searches books and lists campus events.
-- **2 MCP servers** (Calendar, Tickets): small tool servers with fake data.
+- **2 MCP servers** (Calendar, Tickets): small tool servers the agents call.
+- **Firestore database**: all fake data (students, advising slots and bookings, tickets, books,
+  events) lives in Google's cloud document database (Native mode, us-east4). Only Calendar,
+  Tickets and Library may read or write it. A booking uses a **transaction**, so two students can't
+  grab the same slot. Data survives restarts; `scripts/seed_data.py` resets it to the starter data.
 
-All agents are written in Python with **Google ADK** and use **Gemini** on **Vertex AI
-(Gemini Enterprise Agent Platform)**. All data is fake. See `docs/architecture.md` for both diagrams.
+All agents are written in Python with **Google ADK** and use **Gemini** (`gemini-3.8-flash`) on
+**Vertex AI (Gemini Enterprise Agent Platform)**. The 6 services run on **Cloud Run in us-east4**
+(Northern Virginia). All data is fake (test student IDs look like `S1001`). See
+`docs/architecture.md` for both diagrams.
 
 ## 3. How data moves (writer: Quang)
 
 1. The student types in the ADK chat page. The browser sends it over **HTTPS** to the Coordinator;
    the reply streams back with **SSE** (the server sends the answer in pieces as it's ready).
 2. The Coordinator asks Gemini which helper fits, then sends the job to that helper with **A2A**.
+   For a multi-part question it calls `ask_advising`, `ask_it_help` and/or `ask_library` (each one
+   an A2A call to a helper) and writes one combined answer.
    Before the first call it downloads the helper's **Agent Card** (a JSON "business card" at
    `/.well-known/agent-card.json`).
-3. The helper asks Gemini what to do. If it needs a tool it calls the **MCP** server.
+3. The helper asks Gemini what to do. If it needs a tool it calls the **MCP** server, which reads
+   or writes Firestore and returns the result.
 4. A2A and MCP are both **JSON-RPC 2.0 over HTTPS**: a JSON request with `method` and `params`,
    and a JSON reply with the same `id`.
 5. The helper streams status updates (submitted → working → done) back to the Coordinator, which
@@ -52,7 +66,10 @@ Real captured messages (fake student data) are in `docs/message-log.md`: an A2A 
   can't call the helpers directly: a request with no token is rejected by Cloud Run with
   **401/403** before it reaches our code (seen in Cloud Logging as "The request was not authenticated").
 - **One service account per service, least access**: the Coordinator may call only the 3 helpers;
-  Advising may call only Calendar; IT help only Tickets. MCP servers can't call Gemini.
+  Advising may call only Calendar; IT help only Tickets. MCP servers can't call Gemini. Only
+  Calendar, Tickets and Library may use Firestore; the Coordinator can't touch the data at all.
+- **Input checks**: the tool servers refuse unknown student IDs and bad ticket input, so the AI
+  can't book for a made-up student.
 - **Safety checker in code** (`agents/common/safety.py`), two rules the AI model can't skip:
   1. **Block money, grades, health actions.** Runs *before* any model (an ADK
      `before_agent_callback`). An action word aimed at a blocked topic ("change my grade",
@@ -61,8 +78,9 @@ Real captured messages (fake student data) are in `docs/message-log.md`: an A2A 
   2. **Private data never leaves in an answer.** Every helper reply and the Coordinator's own
      words pass through a filter that replaces student IDs, emails, phone numbers and SSN-like
      numbers with `[hidden]`.
-  Each time a rule fires it writes a log line (`jsonPayload.event="safety"`). Tests: 7 offline
-  unit tests and **5 of 5** live tests passed.
+  Each time a rule fires it writes a log line (`jsonPayload.event="safety"`). Tests: offline unit
+  tests in `tests/test_safety.py` (run automatically by GitHub Actions on every push) and
+  **5 of 5** live tests passed (`docs/results/safety-tests.json`).
 - **Second layer**: the agents' instructions also say never to act on money, grades, or health,
   and IT help never accepts passwords. The MCP servers never return other students' IDs.
 - **Limits**: rule 1 matches keywords, so unusual wording could slip past (the instructions catch
@@ -99,6 +117,33 @@ What it means:
 - The test found a bug: one slow Library answer took 84 s because the timeout only fired on
   silence, and a streaming helper is never silent. We added a 40 s total limit per helper.
 
+*Note:* this table was measured on 2026-12-05, before data moved to Firestore and before
+multi-part fan-out. We did not re-measure the per-hop numbers after those changes.
+
+**Speed re-test (2026-12-06, `docs/measurements.md`).** We turned on Cloud Run startup CPU boost
+and compared Gemini "thinking" levels on the same 20 questions:
+
+| Setting | Avg answer | Median | Slowest |
+|---|---|---|---|
+| low thinking (kept) | 12.6 s | 7.3 s | 30.4 s |
+| default (medium) thinking | 15.7 s | 12.4 s | 35.9 s |
+
+Both runs were slower than on 2026-12-05 with the same code, so Gemini's own speed changes from
+hour to hour. The first question after a redeploy took **62 s** because every service had to start
+(a **cold start**). On demo day we run `bash deploy/warm.sh on` so services are already awake.
+
+**Two more timeout fixes (2026-12-06).** Some Gemini calls hung for 40 to 97 s on Google's side
+(Vertex AI's own latency metric showed it; every call still returned 200, no rate limits). So
+every Gemini call now has a **20 s limit and one retry** (`agents/common/model_settings.py`). And
+ADK waited only 5 s to connect to an MCP server, shorter than a cold start, so a sleeping
+Calendar server looked "down"; we raised that to **30 s**. After both fixes the 15-question live
+test (`scripts/live_test.py`) passed **15 of 15**, with answers between about 2 and 29 s.
+
+**Other live tests (2026-12-06):** `scripts/extra_tests.py` passed 15 of 15, including 20
+students trying to book the same slot at once (exactly 1 wins, thanks to the Firestore
+transaction), prompt injection, bad IDs, off-topic and very long questions.
+`scripts/persist_test.py` showed a booking and a ticket still there after a restart.
+
 ## 6. Failure tests (writer: Raj)
 
 We broke one part at a time on the live system (`scripts/failure_tests.py`), using two "fault
@@ -121,16 +166,45 @@ instead of saying the system was down. That's why the fix matters.
   so A2A and MCP traffic is real network traffic we can measure and secure.
 - **ADK + Vertex AI**: Google's agent toolkit supports A2A and MCP directly, and Vertex AI keeps
   Gemini calls inside our project (budget caps, no personal API key).
+- **Firestore**: serverless (nothing to run or patch), free at our size, and its transactions
+  stop double bookings. Cloud Run services are stateless, so data kept in memory would vanish on
+  every restart; Firestore keeps it.
+- **us-east4**: one region close to Virginia, so every service-to-service hop stays inside one
+  Google region and adds only milliseconds.
+- **LLM routing (not keyword rules)**: Gemini picks the helper(s), so new wording and multi-part
+  questions work without us writing rules. The safety checker is the one place we use fixed
+  rules, because safety must not depend on the model.
 - **Trade-offs**: more services = more hops and cold starts (first request after idle is slower),
-  though our measurements show the hops cost milliseconds next to seconds of Gemini time;
-  in-memory fake data resets on restart, so we keep `max-instances 1`.
+  though our measurements show the hops cost milliseconds next to seconds of Gemini time.
+  We keep `max-instances 1` per service to cap cost. AI routing is flexible but slower and less
+  predictable than fixed rules, and Gemini's speed varies, so we added time limits everywhere.
 
 ## 8. What we learned and next steps (writer: Raj)
 
-[[TBD: 3 to 5 sentences.]] Possible next steps: a Knowledge Base MCP server for the library,
-Pub/Sub for background jobs, a real database instead of in-memory data.
+Team lessons (from the tests above):
+- In a multi-agent system the network is cheap and the AI model is slow: MCP hops took about
+  4 ms, a helper's answer 4 to 6 s or more.
+- Every network call needs a **total** time limit. Three of our bugs were waits that were too
+  long (streaming helper, hung Gemini call) or too short (5 s MCP connect vs. a cold start).
+- Failures must be loud: an unreachable MCP server was silently dropped until we added
+  `SafeMcpToolset`, and the agent then gave a wrong but confident answer.
+- Safety rules belong in code, before the model runs, not only in the prompt.
 
-## 9. Extra credit (writer: Quang)
+Next steps: a Knowledge Base MCP server for the library, Pub/Sub for background jobs, and
+keeping one copy of each service warm (min instances) instead of a manual warm-up script.
+
+## 9. Personal reflections
+
+> ✍️ **Each of you writes your own paragraph (3 to 5 sentences, your own words).** Ideas to answer:
+> What part did you build or test, and what was hardest? What surprised you about how the agents
+> talk over the network? What would you do differently next time? How does this connect to what
+> you studied in INFO 520 (HTTPS, TLS, Layer 4, latency)?
+
+**Quang:** ✍️ *[write here]*
+
+**Raj:** ✍️ *[write here]*
+
+## 10. Extra credit (writer: Quang)
 
 **REST vs MCP vs A2A.** We fetched the same open advising slots three ways
 (`scripts/compare_protocols.py`, 50 runs each; details in `docs/protocol-comparison.md`):
@@ -156,8 +230,10 @@ request carries `Authorization: Bearer <ID token>` (`docs/results/live-tls-captu
 
 Not done: Pub/Sub for background tasks.
 
-## 10. Use of AI and sources
+## 11. Use of AI and sources
 
-- AI help: code and docs were drafted with Claude (Anthropic) and reviewed by the team. [[TBD: add other tools]]
+- AI help: code and docs were drafted with Claude (Anthropic) and reviewed by the team.
+  ✍️ *[Add any other AI tools either of you used, and what for.]*
 - Sources: A2A spec (a2a-protocol.org), MCP spec (modelcontextprotocol.io), Google ADK docs
-  (google.github.io/adk-docs), Cloud Run docs (cloud.google.com/run/docs). [[TBD: add any others]]
+  (google.github.io/adk-docs), Cloud Run docs (cloud.google.com/run/docs), Firestore docs
+  (cloud.google.com/firestore/docs). ✍️ *[Add class readings or other sources you used.]*
