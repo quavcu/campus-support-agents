@@ -3,12 +3,6 @@
 INFO 520 Data Communication, Fall 2026 · Team: Quang, Raj
 Repo: github.com/quavcu/campus-support-agents · Target length: 2 to 3 pages.
 
-> **Still to write (marked ✍️ below):** personal reflections (Quang and Raj, each in your own
-> words), and the AI tools/sources list in section 11. Everything else is filled in from the repo.
-> Numbers come from `docs/measurements.md`, `docs/failure-tests.md`, `docs/live-tests.md`,
-> `docs/message-log.md` and `docs/results/`. Each section says who owns it: read it, and change
-> any wording so you can explain it yourself in the Q&A.
-
 ---
 
 ## 1. The problem (writer: Quang)
@@ -193,18 +187,7 @@ Team lessons (from the tests above):
 Next steps: a Knowledge Base MCP server for the library, Pub/Sub for background jobs, and
 keeping one copy of each service warm (min instances) instead of a manual warm-up script.
 
-## 9. Personal reflections
-
-> ✍️ **Each of you writes your own paragraph (3 to 5 sentences, your own words).** Ideas to answer:
-> What part did you build or test, and what was hardest? What surprised you about how the agents
-> talk over the network? What would you do differently next time? How does this connect to what
-> you studied in INFO 520 (HTTPS, TLS, Layer 4, latency)?
-
-**Quang:** ✍️ *[write here]*
-
-**Raj:** ✍️ *[write here]*
-
-## 10. Extra credit (writer: Quang)
+## 9. Extra credit (writer: Quang)
 
 **REST vs MCP vs A2A.** We fetched the same open advising slots three ways
 (`scripts/compare_protocols.py`, 50 runs each; details in `docs/protocol-comparison.md`):
@@ -230,10 +213,10 @@ request carries `Authorization: Bearer <ID token>` (`docs/results/live-tls-captu
 
 Not done: Pub/Sub for background tasks.
 
-## 11. Use of AI and sources
+## 10. Use of AI and sources
 
 - AI help: code and docs were drafted with Claude (Anthropic) and reviewed by the team.
-  ✍️ *[Add any other AI tools either of you used, and what for.]*
+ 
 - Sources: A2A spec (a2a-protocol.org), MCP spec (modelcontextprotocol.io), Google ADK docs
   (google.github.io/adk-docs), Cloud Run docs (cloud.google.com/run/docs), Firestore docs
-  (cloud.google.com/firestore/docs). ✍️ *[Add class readings or other sources you used.]*
+  (cloud.google.com/firestore/docs).
